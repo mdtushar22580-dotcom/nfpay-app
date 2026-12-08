@@ -3,6 +3,8 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -72,29 +74,64 @@ jobs:
           <!doctype html>
           <html lang="bn"><head><meta charset="utf-8">
           <meta name="viewport" content="width=device-width,initial-scale=1">
-          <title>NF Pay SMS</title>
+          <title>NF Pay Reader</title>
           <style>
-          body{margin:0;font-family:system-ui,sans-serif;background:#f4f5fb;color:#1a1d3a}
-          .w{max-width:480px;margin:0 auto;padding:16px}.card{background:#fff;border-radius:18px;padding:16px;margin-bottom:12px;box-shadow:0 6px 24px #6c5ce722}
-          input,textarea{width:100%;box-sizing:border-box;padding:12px;border:1px solid #ccd;border-radius:12px;font-size:15px;margin:6px 0}
-          button{width:100%;padding:13px;border:0;border-radius:12px;background:#6c5ce7;color:#fff;font-size:16px;font-weight:700;margin-top:6px}
-          button.g{background:#eee;color:#333}#log{font:12px monospace;white-space:pre-wrap;max-height:200px;overflow:auto}.ok{color:#0a8f4f}.er{color:#c0392b}
+          [hidden]{display:none!important}
+          body{margin:0;font-family:system-ui,sans-serif;background:#f4f6fd;color:#1a1d3a}
+          .w{max-width:480px;margin:0 auto;padding:20px 16px 40px}
+          h1{font-size:28px;text-align:center;margin:14px 0 20px}
+          .card{background:#fff;border:1px solid #e3e6f3;border-radius:22px;padding:18px;margin-bottom:14px}
+          label{display:block;font-weight:700;margin:10px 0 6px}
+          input,textarea{width:100%;box-sizing:border-box;padding:14px;border:1px solid #d5daf0;border-radius:16px;font-size:15px}
+          button{width:100%;padding:15px;border:0;border-radius:16px;background:#6c5ce7;color:#fff;font-size:16px;font-weight:700;margin-top:12px}
+          button.g{background:#eef0fb;color:#4a3fc7}
+          .row{display:flex;justify-content:space-between;align-items:center}
+          .row b{font-size:18px}.b{font-weight:700;font-size:14px}.ok{color:#0a8f4f}.wr{color:#b7791f}.er{color:#c0392b}
+          .card p{margin:8px 0 0;color:#556;font-size:14px}
+          small{color:#b7791f;display:block;margin-top:6px}
+          #log{font:12px monospace;white-space:pre-wrap;max-height:160px;overflow:auto}
           </style></head><body><div class="w">
-          <div class="card"><img src="https://i.supaimg.com/7c5229c6-5d12-4f3a-a1cc-18077511715f/475646ed-f61e-41ba-b39a-c86e4630e080.png" alt="" style="height:46px;border-radius:12px;float:right" onerror="this.remove()"><h2 style="margin:0 0 4px">NF Pay SMS</h2><div id="st">সংযুক্ত নয়</div></div>
-          <div class="card" id="conn">
-            <input id="srv" placeholder="Base URL (https://nfpay.xxx.workers.dev)">
-            <input id="tok" placeholder="API Key (ড্যাশবোর্ড → Devices)">
-            <button onclick="connect()">Connect</button>
+          <div id="home">
+            <div style="text-align:center"><img src="https://i.supaimg.com/7c5229c6-5d12-4f3a-a1cc-18077511715f/475646ed-f61e-41ba-b39a-c86e4630e080.png" alt="" style="height:56px;border-radius:14px" onerror="this.remove()"></div>
+            <h1>NF Pay Reader</h1>
+            <div class="card" id="conn">
+              <label>Base URL</label>
+              <input id="srv" placeholder="https://nfpay.xxx.workers.dev" autocapitalize="none" autocorrect="off">
+              <label>API Key</label>
+              <input id="tok" placeholder="Dashboard → Devices থেকে কপি করুন" autocapitalize="none" autocorrect="off">
+              <button onclick="connect()">Connect Reader</button>
+            </div>
+            <div class="card"><div id="st">সংযুক্ত নয়</div><small id="hint"></small></div>
+            <button class="g" onclick="showSetup()">Reader Setup</button>
+            <div class="card" id="test" hidden style="margin-top:14px">
+              <b>টেস্ট SMS পাঠান</b>
+              <input id="snd" placeholder="Sender (bKash)" value="bKash" style="margin-top:8px">
+              <textarea id="msg" rows="3" placeholder="SMS টেক্সট পেস্ট করুন" style="margin-top:8px"></textarea>
+              <button onclick="sendSms(snd.value,msg.value)">Send to server</button>
+              <button class="g" onclick="disconnect()">Disconnect</button>
+            </div>
+            <div class="card"><div id="log"></div></div>
           </div>
-          <div class="card" id="test" hidden>
-            <b>টেস্ট SMS পাঠান</b>
-            <input id="snd" placeholder="Sender (bKash)" value="bKash">
-            <textarea id="msg" rows="3" placeholder="SMS টেক্সট পেস্ট করুন"></textarea>
-            <button onclick="sendSms(snd.value,msg.value)">Send to server</button>
-            <button class="g" onclick="disconnect()">Disconnect</button>
+          <div id="setup" hidden>
+            <h1 style="text-align:left">Reader Setup</h1>
+            <div class="card">
+              <div class="row"><b>SMS Permission</b><span id="s_sms" class="b">...</span></div>
+              <p>bKash/Nagad-এর পেমেন্ট SMS পড়ার জন্য দরকার।</p>
+              <button class="g" onclick="ask('askSms')">Allow</button>
+            </div>
+            <div class="card">
+              <div class="row"><b>Unrestricted Background Access</b><span id="s_bat" class="b">...</span></div>
+              <p>স্ক্রিন বন্ধ থাকলেও SMS পড়া চালু রাখে।</p>
+              <button class="g" onclick="ask('askBattery')">Allow unrestricted</button>
+            </div>
+            <div class="card">
+              <div class="row"><b>Device Auto Start</b><span class="b ok">Recommended</span></div>
+              <p>ফোন রিস্টার্টের পরেও অ্যাপ চালু থাকবে।</p>
+              <button class="g" onclick="ask('openAutoStart')">Open auto-start settings</button>
+            </div>
+            <button onclick="showHome()">Done</button>
           </div>
-          <div class="card"><div id="log"></div></div>
-          <div class="card" style="font-size:13px;color:#555">APK-তে এই অ্যাপ নিজে থেকে bKash/Nagad/Rocket/Upay-এর SMS পড়ে সার্ভারে পাঠায়। অ্যাপ বন্ধ থাকলেও কাজ করবে (ব্যাটারি সেভার বন্ধ রাখুন)।</div></div>
+          </div>
           <script>
           const $=id=>document.getElementById(id), L=(t,c)=>{$('log').innerHTML=`<span class="${c||''}">${new Date().toLocaleTimeString()} ${t}</span>\n`+$('log').innerHTML};
           let S=localStorage.nf_srv||'',T=localStorage.nf_tok||'';
@@ -105,7 +142,14 @@ jobs:
           function disconnect(){if(window.NFNative)NFNative.clear();localStorage.removeItem('nf_srv');localStorage.removeItem('nf_tok');location.reload()}
           async function sendSms(sender,message){try{const d=await api('/api/device/sms',{method:'POST',body:JSON.stringify({sender,message})});
             d.ok?L('পাঠানো হয়েছে: '+sender,'ok'):L(d.error,'er')}catch(e){L('নেটওয়ার্ক সমস্যা','er')}}
-          window.onSmsReceived=(sender,message)=>sendSms(sender,message);   // called by the native SMS layer
+          window.onSmsReceived=(sender,message)=>sendSms(sender,message);
+          function nat(){try{return JSON.parse(NFNative.status())}catch(e){return null}}
+          function badge(id,ok){const e=$(id);e.textContent=ok?'Ready':'Action needed';e.className='b '+(ok?'ok':'wr')}
+          function refreshSetup(){const s=nat();if(!s)return;badge('s_sms',s.sms);badge('s_bat',s.bat);$('hint').textContent=(s.sms&&s.bat)?'':'⚠️ Setup বাকি আছে: Reader Setup চাপুন'}
+          function showSetup(){$('home').hidden=true;$('setup').hidden=false;refreshSetup()}
+          function showHome(){$('setup').hidden=true;$('home').hidden=false;refreshSetup()}
+          function ask(what){if(window.NFNative)NFNative[what]()}
+          refreshSetup();
           if(S&&T){srv.value=S;tok.value=T;connect()}
           </script></body></html>
           NFEOF
@@ -115,8 +159,10 @@ jobs:
 
           import android.Manifest
           import android.app.Activity
+          import android.content.ComponentName
           import android.content.Context
           import android.content.Intent
+          import android.content.pm.PackageManager
           import android.net.Uri
           import android.os.Build
           import android.os.Bundle
@@ -125,15 +171,35 @@ jobs:
           import android.webkit.JavascriptInterface
           import android.webkit.WebView
 
-          class Bridge(private val ctx: Context) {
+          class Bridge(private val act: MainActivity) {
+              private fun prefs() = act.getSharedPreferences("nf", 0)
+
               @JavascriptInterface
               fun saveConfig(server: String, token: String) {
-                  ctx.getSharedPreferences("nf", 0).edit().putString("server", server).putString("token", token).apply()
+                  prefs().edit().putString("server", server).putString("token", token).apply()
               }
+
               @JavascriptInterface
               fun clear() {
-                  ctx.getSharedPreferences("nf", 0).edit().clear().apply()
+                  prefs().edit().clear().apply()
               }
+
+              @JavascriptInterface
+              fun status(): String {
+                  val sms = act.checkSelfPermission(Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED
+                  val pm = act.getSystemService(Context.POWER_SERVICE) as PowerManager
+                  val bat = Build.VERSION.SDK_INT < 23 || pm.isIgnoringBatteryOptimizations(act.packageName)
+                  return "{\"sms\":$sms,\"bat\":$bat}"
+              }
+
+              @JavascriptInterface
+              fun askSms() { act.runOnUiThread { act.askSms() } }
+
+              @JavascriptInterface
+              fun askBattery() { act.runOnUiThread { act.askBattery() } }
+
+              @JavascriptInterface
+              fun openAutoStart() { act.runOnUiThread { act.openAutoStart() } }
           }
 
           class MainActivity : Activity() {
@@ -141,7 +207,6 @@ jobs:
 
               override fun onCreate(savedInstanceState: Bundle?) {
                   super.onCreate(savedInstanceState)
-                  requestPermissions(arrayOf(Manifest.permission.RECEIVE_SMS), 1)
                   web = WebView(this)
                   setContentView(web)
                   web.settings.javaScriptEnabled = true
@@ -150,24 +215,78 @@ jobs:
                   web.loadUrl("file:///android_asset/index.html")
               }
 
-              // after the SMS permission answer: ask Android to let the app run in the background without battery limits
-              override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
-                  super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-                  askUnrestrictedBattery()
+              // coming back from a permission popup or a settings screen: refresh the Ready / Action needed labels
+              override fun onResume() {
+                  super.onResume()
+                  refreshSetup()
               }
 
-              private fun askUnrestrictedBattery() {
+              override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+                  super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+                  refreshSetup()
+              }
+
+              private fun refreshSetup() {
+                  if (::web.isInitialized) web.evaluateJavascript("window.refreshSetup&&refreshSetup()", null)
+              }
+
+              // Allow: show the Android popup. If the user denied it for good, the popup cannot show again, so open App settings.
+              fun askSms() {
+                  val p = Manifest.permission.RECEIVE_SMS
+                  if (checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED) return
+                  val ui = getSharedPreferences("nf_ui", 0)
+                  if (ui.getBoolean("asked_sms", false) && !shouldShowRequestPermissionRationale(p)) {
+                      openAppSettings()
+                      return
+                  }
+                  ui.edit().putBoolean("asked_sms", true).apply()
+                  requestPermissions(arrayOf(p), 1)
+              }
+
+              // Allow unrestricted: show the system popup; if the phone blocks it, open the battery settings list instead.
+              fun askBattery() {
                   try {
                       val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
-                      if (Build.VERSION.SDK_INT >= 23 && !pm.isIgnoringBatteryOptimizations(packageName)) {
-                          startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
-                      }
-                  } catch (e: Exception) { /* some phones block this screen; user can set Battery > Unrestricted by hand */ }
+                      if (Build.VERSION.SDK_INT >= 23 && pm.isIgnoringBatteryOptimizations(packageName)) return
+                      startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
+                  } catch (e: Exception) {
+                      try { startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) } catch (e2: Exception) { openAppSettings() }
+                  }
+              }
+
+              // Auto-start screens differ per brand: try the known ones, otherwise open this app's settings page.
+              fun openAutoStart() {
+                  val targets = listOf(
+                      "com.coloros.safecenter" to "com.coloros.safecenter.permission.startup.StartupAppListActivity",
+                      "com.coloros.safecenter" to "com.coloros.safecenter.startupapp.StartupAppListActivity",
+                      "com.oppo.safe" to "com.oppo.safe.permission.startup.StartupAppListActivity",
+                      "com.miui.securitycenter" to "com.miui.permcenter.autostart.AutoStartManagementActivity",
+                      "com.vivo.permissionmanager" to "com.vivo.permissionmanager.activity.BgStartUpManagerActivity",
+                      "com.iqoo.secure" to "com.iqoo.secure.ui.phoneoptimize.AddWhiteListActivity",
+                      "com.huawei.systemmanager" to "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity",
+                      "com.oneplus.security" to "com.oneplus.security.chainlaunch.view.ChainLaunchAppListActivity"
+                  )
+                  for ((pkg, cls) in targets) {
+                      try {
+                          startActivity(Intent().setComponent(ComponentName(pkg, cls)))
+                          return
+                      } catch (e: Exception) { /* not this brand, try the next */ }
+                  }
+                  openAppSettings()
+              }
+
+              private fun openAppSettings() {
+                  try {
+                      startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+                  } catch (e: Exception) { /* nothing more to try */ }
               }
 
               @Deprecated("Deprecated in Java")
               override fun onBackPressed() {
-                  if (web.canGoBack()) web.goBack() else super.onBackPressed()
+                  // inside Reader Setup, Back returns to the main screen instead of closing the app
+                  web.evaluateJavascript("(function(){var s=document.getElementById('setup');if(s&&!s.hidden){showHome();return 1}return 0})()") { r ->
+                      if (r != "1") super@MainActivity.onBackPressed()
+                  }
               }
           }
           NFEOF
@@ -274,4 +393,11 @@ jobs:
         with:
           name: NFPay-SMS-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
+      - name: Publish APK to Releases (direct download link)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk nf-pay.apk
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest nf-pay.apk --title "NF Pay App" --notes "Latest NF Pay Reader APK"
           
