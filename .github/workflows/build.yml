@@ -1,0 +1,277 @@
+name: Build NF Pay SMS APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Write Android project files
+        run: |
+          mkdir -p android/app
+          cat > android/app/build.gradle <<'NFEOF'
+          plugins {
+              id 'com.android.application'
+              id 'org.jetbrains.kotlin.android'
+          }
+          android {
+              namespace 'com.nfpay.sms'
+              compileSdk 34
+              defaultConfig {
+                  applicationId "com.nfpay.sms"
+                  minSdk 24
+                  targetSdk 34
+                  versionCode 1
+                  versionName "1.0"
+              }
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
+              kotlinOptions { jvmTarget = '17' }
+          }
+          NFEOF
+          mkdir -p android/app/src/main
+          cat > android/app/src/main/AndroidManifest.xml <<'NFEOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.RECEIVE_SMS" />
+              <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+              <application
+                  android:label="NF Pay SMS"
+                  android:icon="@mipmap/ic_launcher"
+                  android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar"
+                  android:usesCleartextTraffic="false">
+                  <activity android:name=".MainActivity" android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+                  <receiver android:name=".SmsReceiver" android:exported="true"
+                      android:permission="android.permission.BROADCAST_SMS">
+                      <intent-filter android:priority="999">
+                          <action android:name="android.provider.Telephony.SMS_RECEIVED" />
+                      </intent-filter>
+                  </receiver>
+              </application>
+          </manifest>
+          NFEOF
+          mkdir -p android/app/src/main/assets
+          cat > android/app/src/main/assets/index.html <<'NFEOF'
+          <!doctype html>
+          <html lang="bn"><head><meta charset="utf-8">
+          <meta name="viewport" content="width=device-width,initial-scale=1">
+          <title>NF Pay SMS</title>
+          <style>
+          body{margin:0;font-family:system-ui,sans-serif;background:#f4f5fb;color:#1a1d3a}
+          .w{max-width:480px;margin:0 auto;padding:16px}.card{background:#fff;border-radius:18px;padding:16px;margin-bottom:12px;box-shadow:0 6px 24px #6c5ce722}
+          input,textarea{width:100%;box-sizing:border-box;padding:12px;border:1px solid #ccd;border-radius:12px;font-size:15px;margin:6px 0}
+          button{width:100%;padding:13px;border:0;border-radius:12px;background:#6c5ce7;color:#fff;font-size:16px;font-weight:700;margin-top:6px}
+          button.g{background:#eee;color:#333}#log{font:12px monospace;white-space:pre-wrap;max-height:200px;overflow:auto}.ok{color:#0a8f4f}.er{color:#c0392b}
+          </style></head><body><div class="w">
+          <div class="card"><img src="https://i.supaimg.com/7c5229c6-5d12-4f3a-a1cc-18077511715f/475646ed-f61e-41ba-b39a-c86e4630e080.png" alt="" style="height:46px;border-radius:12px;float:right" onerror="this.remove()"><h2 style="margin:0 0 4px">NF Pay SMS</h2><div id="st">সংযুক্ত নয়</div></div>
+          <div class="card" id="conn">
+            <input id="srv" placeholder="Base URL (https://nfpay.xxx.workers.dev)">
+            <input id="tok" placeholder="API Key (ড্যাশবোর্ড → Devices)">
+            <button onclick="connect()">Connect</button>
+          </div>
+          <div class="card" id="test" hidden>
+            <b>টেস্ট SMS পাঠান</b>
+            <input id="snd" placeholder="Sender (bKash)" value="bKash">
+            <textarea id="msg" rows="3" placeholder="SMS টেক্সট পেস্ট করুন"></textarea>
+            <button onclick="sendSms(snd.value,msg.value)">Send to server</button>
+            <button class="g" onclick="disconnect()">Disconnect</button>
+          </div>
+          <div class="card"><div id="log"></div></div>
+          <div class="card" style="font-size:13px;color:#555">APK-তে এই অ্যাপ নিজে থেকে bKash/Nagad/Rocket/Upay-এর SMS পড়ে সার্ভারে পাঠায়। অ্যাপ বন্ধ থাকলেও কাজ করবে (ব্যাটারি সেভার বন্ধ রাখুন)।</div></div>
+          <script>
+          const $=id=>document.getElementById(id), L=(t,c)=>{$('log').innerHTML=`<span class="${c||''}">${new Date().toLocaleTimeString()} ${t}</span>\n`+$('log').innerHTML};
+          let S=localStorage.nf_srv||'',T=localStorage.nf_tok||'';
+          async function api(path,opt){const r=await fetch(S+path,{...opt,headers:{'Content-Type':'application/json',Authorization:'Device '+T}});return r.json()}
+          async function connect(){S=srv.value.trim().replace(/\/$/,'');T=tok.value.trim();
+            try{const d=await api('/api/device/ping');if(!d.ok)throw Error(d.error);localStorage.nf_srv=S;localStorage.nf_tok=T;if(window.NFNative)NFNative.saveConfig(S,T);ui(d.device);L('সংযুক্ত: '+d.device,'ok')}catch(e){L('ব্যর্থ: '+e.message,'er')}}
+          function ui(name){$('st').textContent='✅ সংযুক্ত: '+name;$('conn').hidden=true;$('test').hidden=false}
+          function disconnect(){if(window.NFNative)NFNative.clear();localStorage.removeItem('nf_srv');localStorage.removeItem('nf_tok');location.reload()}
+          async function sendSms(sender,message){try{const d=await api('/api/device/sms',{method:'POST',body:JSON.stringify({sender,message})});
+            d.ok?L('পাঠানো হয়েছে: '+sender,'ok'):L(d.error,'er')}catch(e){L('নেটওয়ার্ক সমস্যা','er')}}
+          window.onSmsReceived=(sender,message)=>sendSms(sender,message);   // called by the native SMS layer
+          if(S&&T){srv.value=S;tok.value=T;connect()}
+          </script></body></html>
+          NFEOF
+          mkdir -p android/app/src/main/java/com/nfpay/sms
+          cat > android/app/src/main/java/com/nfpay/sms/MainActivity.kt <<'NFEOF'
+          package com.nfpay.sms
+
+          import android.Manifest
+          import android.app.Activity
+          import android.content.Context
+          import android.content.Intent
+          import android.net.Uri
+          import android.os.Build
+          import android.os.Bundle
+          import android.os.PowerManager
+          import android.provider.Settings
+          import android.webkit.JavascriptInterface
+          import android.webkit.WebView
+
+          class Bridge(private val ctx: Context) {
+              @JavascriptInterface
+              fun saveConfig(server: String, token: String) {
+                  ctx.getSharedPreferences("nf", 0).edit().putString("server", server).putString("token", token).apply()
+              }
+              @JavascriptInterface
+              fun clear() {
+                  ctx.getSharedPreferences("nf", 0).edit().clear().apply()
+              }
+          }
+
+          class MainActivity : Activity() {
+              private lateinit var web: WebView
+
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  requestPermissions(arrayOf(Manifest.permission.RECEIVE_SMS), 1)
+                  web = WebView(this)
+                  setContentView(web)
+                  web.settings.javaScriptEnabled = true
+                  web.settings.domStorageEnabled = true
+                  web.addJavascriptInterface(Bridge(this), "NFNative")
+                  web.loadUrl("file:///android_asset/index.html")
+              }
+
+              // after the SMS permission answer: ask Android to let the app run in the background without battery limits
+              override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+                  super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+                  askUnrestrictedBattery()
+              }
+
+              private fun askUnrestrictedBattery() {
+                  try {
+                      val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+                      if (Build.VERSION.SDK_INT >= 23 && !pm.isIgnoringBatteryOptimizations(packageName)) {
+                          startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
+                      }
+                  } catch (e: Exception) { /* some phones block this screen; user can set Battery > Unrestricted by hand */ }
+              }
+
+              @Deprecated("Deprecated in Java")
+              override fun onBackPressed() {
+                  if (web.canGoBack()) web.goBack() else super.onBackPressed()
+              }
+          }
+          NFEOF
+          mkdir -p android/app/src/main/java/com/nfpay/sms
+          cat > android/app/src/main/java/com/nfpay/sms/SmsReceiver.kt <<'NFEOF'
+          package com.nfpay.sms
+
+          import android.content.BroadcastReceiver
+          import android.content.Context
+          import android.content.Intent
+          import android.provider.Telephony
+          import org.json.JSONObject
+          import java.net.HttpURLConnection
+          import java.net.URL
+
+          // Runs even when the app is closed: reads each incoming SMS and posts it to the NF Pay server.
+          class SmsReceiver : BroadcastReceiver() {
+              override fun onReceive(context: Context, intent: Intent) {
+                  if (intent.action != Telephony.Sms.Intents.SMS_RECEIVED_ACTION) return
+                  val msgs = Telephony.Sms.Intents.getMessagesFromIntent(intent) ?: return
+                  if (msgs.isEmpty()) return
+                  val sender = msgs[0].originatingAddress ?: ""
+                  // Forward ONLY real payment SMS (bKash/Nagad/Rocket/Upay/bank). OTPs, personal chats and
+                  // messages from ordinary phone numbers (possible fakes) are never sent to the server.
+                  val key = sender.lowercase().filter { it.isLetterOrDigit() }
+                  val phoneLike = Regex("^\\+?[0-9 -]{10,}\$").matches(sender.trim())
+                  val payment = key.contains("bkash") || key.contains("nagad") || key.contains("rocket") ||
+                      key.contains("upay") || key.contains("bank") || key == "16216"
+                  if (phoneLike || !payment) return
+                  val body = msgs.joinToString("") { it.messageBody ?: "" }
+                  val prefs = context.getSharedPreferences("nf", 0)
+                  val server = prefs.getString("server", null) ?: return
+                  val token = prefs.getString("token", null) ?: return
+                  val pending = goAsync()
+                  Thread {
+                      // up to 3 tries so a short network drop does not lose a payment SMS
+                      for (attempt in 1..3) {
+                          try {
+                              val c = URL("$server/api/device/sms").openConnection() as HttpURLConnection
+                              c.requestMethod = "POST"
+                              c.setRequestProperty("Content-Type", "application/json")
+                              c.setRequestProperty("Authorization", "Device $token")
+                              c.doOutput = true
+                              c.connectTimeout = 15000
+                              c.readTimeout = 15000
+                              val json = JSONObject().put("sender", sender).put("message", body).toString()
+                              c.outputStream.use { it.write(json.toByteArray()) }
+                              val code = c.responseCode
+                              c.disconnect()
+                              if (code in 200..299) break
+                          } catch (e: Exception) { /* retry */ }
+                          Thread.sleep(3000L * attempt)
+                      }
+                      pending.finish()
+                  }.start()
+              }
+          }
+          NFEOF
+          mkdir -p android
+          cat > android/build.gradle <<'NFEOF'
+          plugins {
+              id 'com.android.application' version '8.5.2' apply false
+              id 'org.jetbrains.kotlin.android' version '1.9.24' apply false
+          }
+          NFEOF
+          mkdir -p android
+          cat > android/gradle.properties <<'NFEOF'
+          org.gradle.jvmargs=-Xmx2g
+          android.useAndroidX=false
+          NFEOF
+          mkdir -p android
+          cat > android/settings.gradle <<'NFEOF'
+          pluginManagement {
+              repositories { google(); mavenCentral(); gradlePluginPortal() }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories { google(); mavenCentral() }
+          }
+          rootProject.name = "NFPaySMS"
+          include ':app'
+          NFEOF
+      - name: Make app icon (uses icon.png from the repo if you upload one)
+        run: |
+          command -v convert >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick fonts-dejavu-core)
+          [ -f icon.png ] || curl -fsSL --max-time 30 'https://i.supaimg.com/7c5229c6-5d12-4f3a-a1cc-18077511715f/475646ed-f61e-41ba-b39a-c86e4630e080.png' -o icon.png || rm -f icon.png
+          FONT=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf
+          mk() {
+            size=$1; dir=$2; mkdir -p "$dir"
+            if [ -f icon.png ]; then
+              convert icon.png -background none -resize ${size}x${size} -gravity center -extent ${size}x${size} "$dir/ic_launcher.png"
+            elif [ -f "$FONT" ]; then
+              convert -size ${size}x${size} xc:none -fill '#6c5ce7' -draw "roundrectangle 0,0 $((size-1)),$((size-1)) $((size/5)),$((size/5))" -gravity center -font "$FONT" -fill white -pointsize $((size/2)) -annotate 0 NF "$dir/ic_launcher.png"
+            else
+              convert -size ${size}x${size} xc:'#6c5ce7' "$dir/ic_launcher.png"
+            fi
+          }
+          R=android/app/src/main/res
+          mk 48 $R/mipmap-mdpi; mk 72 $R/mipmap-hdpi; mk 96 $R/mipmap-xhdpi; mk 144 $R/mipmap-xxhdpi; mk 192 $R/mipmap-xxxhdpi
+      - name: Build APK
+        working-directory: android
+        run: gradle assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NFPay-SMS-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          
