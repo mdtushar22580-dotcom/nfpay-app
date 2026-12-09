@@ -77,80 +77,161 @@ jobs:
           <title>NF Pay Reader</title>
           <style>
           [hidden]{display:none!important}
-          body{margin:0;font-family:system-ui,sans-serif;background:#f4f6fd;color:#1a1d3a}
-          .w{max-width:480px;margin:0 auto;padding:20px 16px 40px}
-          h1{font-size:28px;text-align:center;margin:14px 0 20px}
-          .card{background:#fff;border:1px solid #e3e6f3;border-radius:22px;padding:18px;margin-bottom:14px}
-          label{display:block;font-weight:700;margin:10px 0 6px}
-          input,textarea{width:100%;box-sizing:border-box;padding:14px;border:1px solid #d5daf0;border-radius:16px;font-size:15px}
-          button{width:100%;padding:15px;border:0;border-radius:16px;background:#6c5ce7;color:#fff;font-size:16px;font-weight:700;margin-top:12px}
-          button.g{background:#eef0fb;color:#4a3fc7}
-          .row{display:flex;justify-content:space-between;align-items:center}
-          .row b{font-size:18px}.b{font-weight:700;font-size:14px}.ok{color:#0a8f4f}.wr{color:#b7791f}.er{color:#c0392b}
-          .card p{margin:8px 0 0;color:#556;font-size:14px}
-          small{color:#b7791f;display:block;margin-top:6px}
-          #log{font:12px monospace;white-space:pre-wrap;max-height:160px;overflow:auto}
-          </style></head><body><div class="w">
-          <div id="home">
+          *{box-sizing:border-box}
+          body{margin:0;font-family:system-ui,sans-serif;background:#0d1030;color:#eef0ff}
+          .view{padding:18px 16px 110px;max-width:520px;margin:0 auto}
+          h1{font-size:26px;margin:6px 0 16px}
+          h3{font-size:12px;letter-spacing:.08em;color:#8d93c4;margin:22px 4px 8px;text-transform:uppercase}
+          .card{background:#212649;border-radius:20px;padding:16px;margin-bottom:12px}
+          input,select,textarea{width:100%;padding:13px;border:1px solid #343b6e;border-radius:14px;background:#161a40;color:#fff;font-size:15px}
+          label.l{display:block;font-weight:700;margin:10px 0 6px}
+          button{width:100%;padding:14px;border:0;border-radius:14px;background:#2f4bff;color:#fff;font-size:16px;font-weight:700;margin-top:12px}
+          button.g{background:#2c3266;color:#b9c2ff}
+          button.d{background:#2b1226;color:#ff5a6a}
+          button.s{width:auto;padding:9px 18px;margin:0;border-radius:99px;background:#dfe3ff;color:#1a1d3a}
+          .row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+          .sub{color:#8d93c4;font-size:14px}.ok{color:#3ecf7a}.wr{color:#f0b429}.er{color:#ff5a6a}.b{font-weight:700;font-size:14px}
+          .sw{width:50px;height:28px;border-radius:99px;background:#3a4070;position:relative;flex:none;display:inline-block}
+          .sw i{position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#0d1030}
+          .sw.on{background:#2f4bff}.sw.on i{left:25px;background:#fff}
+          .tabs{display:flex;border-bottom:1px solid #2c3266;margin:14px -16px 0}
+          .tabs div{flex:1;text-align:center;padding:12px 0;color:#8d93c4;font-weight:600}
+          .tabs .a{color:#fff;border-bottom:3px solid #fff}
+          .day{font-weight:700;margin:18px 4px 8px;color:#cfd4ff}
+          .m{background:#212649;border-radius:18px;padding:14px;margin-bottom:10px}
+          .m b{font-size:18px}
+          .m p{margin:8px 0;color:#b9c2ff;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
+          .tag{font-size:13px;padding:5px 10px;border-radius:8px;background:#1d3a2d;color:#3ecf7a}
+          .tag.pending{background:#3d3418;color:#f0b429}.tag.failed{background:#3d1a22;color:#ff5a6a}
+          .nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:#161a40;border-top:1px solid #2c3266;padding:8px 0 10px}
+          .nav div{flex:1;text-align:center;color:#8d93c4;font-size:13px}
+          .nav div b{display:block;font-size:22px;font-weight:400}
+          .nav .a{color:#4d68ff}
+          .bars{display:flex;gap:14px;align-items:flex-end;height:140px;margin-top:10px;border-bottom:1px solid #3a4070}
+          .bc{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;font-size:12px;color:#b9c2ff}
+          .bar{width:60%;border-radius:10px 10px 0 0;min-height:3px}
+          .lbl{display:flex;gap:14px;font-size:12px;color:#b9c2ff;text-align:center;margin-top:6px}.lbl span{flex:1}
+          .lnk{display:flex;justify-content:space-between;padding:18px 16px;font-size:17px}
+          .it{padding:12px 0;border-bottom:1px solid #2c3266}
+          #toast{position:fixed;left:16px;right:16px;bottom:84px;background:#fff;color:#111;padding:12px 14px;border-radius:12px;font-size:14px;z-index:9}
+          </style></head><body>
+          <div id="v_conn" class="view" hidden>
             <div style="text-align:center"><img src="https://i.supaimg.com/7c5229c6-5d12-4f3a-a1cc-18077511715f/475646ed-f61e-41ba-b39a-c86e4630e080.png" alt="" style="height:56px;border-radius:14px" onerror="this.remove()"></div>
-            <h1>NF Pay Reader</h1>
-            <div class="card" id="conn">
-              <label>Base URL</label>
+            <h1 style="text-align:center">NF Pay Reader</h1>
+            <div class="card">
+              <label class="l">Base URL</label>
               <input id="srv" placeholder="https://nfpay.xxx.workers.dev" autocapitalize="none" autocorrect="off">
-              <label>API Key</label>
+              <label class="l">API Key</label>
               <input id="tok" placeholder="Dashboard → Devices থেকে কপি করুন" autocapitalize="none" autocorrect="off">
               <button onclick="connect()">Connect Reader</button>
+              <div id="cerr" class="er" style="margin-top:10px"></div>
             </div>
-            <div class="card"><div id="st">সংযুক্ত নয়</div><small id="hint"></small></div>
-            <button class="g" onclick="showSetup()">Reader Setup</button>
-            <div class="card" id="test" hidden style="margin-top:14px">
-              <b>টেস্ট SMS পাঠান</b>
-              <input id="snd" placeholder="Sender (bKash)" value="bKash" style="margin-top:8px">
-              <textarea id="msg" rows="3" placeholder="SMS টেক্সট পেস্ট করুন" style="margin-top:8px"></textarea>
-              <button onclick="sendSms(snd.value,msg.value)">Send to server</button>
-              <button class="g" onclick="disconnect()">Disconnect</button>
-            </div>
-            <div class="card"><div id="log"></div></div>
+            <button class="g" onclick="go('v_setup')">Reader Setup</button>
           </div>
-          <div id="setup" hidden>
-            <h1 style="text-align:left">Reader Setup</h1>
-            <div class="card">
-              <div class="row"><b>SMS Permission</b><span id="s_sms" class="b">...</span></div>
-              <p>bKash/Nagad-এর পেমেন্ট SMS পড়ার জন্য দরকার।</p>
-              <button class="g" onclick="ask('askSms')">Allow</button>
-            </div>
-            <div class="card">
-              <div class="row"><b>Unrestricted Background Access</b><span id="s_bat" class="b">...</span></div>
-              <p>স্ক্রিন বন্ধ থাকলেও SMS পড়া চালু রাখে।</p>
-              <button class="g" onclick="ask('askBattery')">Allow unrestricted</button>
-            </div>
-            <div class="card">
-              <div class="row"><b>Device Auto Start</b><span class="b ok">Recommended</span></div>
-              <p>ফোন রিস্টার্টের পরেও অ্যাপ চালু থাকবে।</p>
-              <button class="g" onclick="ask('openAutoStart')">Open auto-start settings</button>
-            </div>
-            <button onclick="showHome()">Done</button>
+          <div id="v_dash" class="view" hidden></div>
+          <div id="v_filters" class="view" hidden></div>
+          <div id="v_settings" class="view" hidden></div>
+          <div id="v_clean" class="view" hidden></div>
+          <div id="v_kw" class="view" hidden></div>
+          <div id="v_setup" class="view" hidden></div>
+          <div id="nav" class="nav" hidden>
+            <div data-v="v_dash" onclick="go('v_dash')"><b>🏠</b>Dashboard</div>
+            <div data-v="v_filters" onclick="go('v_filters')"><b>🎛</b>Filters</div>
+            <div data-v="v_settings" onclick="go('v_settings')"><b>⚙️</b>Settings</div>
           </div>
-          </div>
+          <div id="toast" hidden></div>
           <script>
-          const $=id=>document.getElementById(id), L=(t,c)=>{$('log').innerHTML=`<span class="${c||''}">${new Date().toLocaleTimeString()} ${t}</span>\n`+$('log').innerHTML};
-          let S=localStorage.nf_srv||'',T=localStorage.nf_tok||'';
-          async function api(path,opt){const r=await fetch(S+path,{...opt,headers:{'Content-Type':'application/json',Authorization:'Device '+T}});return r.json()}
-          async function connect(){S=srv.value.trim().replace(/\/$/,'');T=tok.value.trim();
-            try{const d=await api('/api/device/ping');if(!d.ok)throw Error(d.error);localStorage.nf_srv=S;localStorage.nf_tok=T;if(window.NFNative)NFNative.saveConfig(S,T);ui(d.device);L('সংযুক্ত: '+d.device,'ok')}catch(e){L('ব্যর্থ: '+e.message,'er')}}
-          function ui(name){$('st').textContent='✅ সংযুক্ত: '+name;$('conn').hidden=true;$('test').hidden=false}
-          function disconnect(){if(window.NFNative)NFNative.clear();localStorage.removeItem('nf_srv');localStorage.removeItem('nf_tok');location.reload()}
-          async function sendSms(sender,message){try{const d=await api('/api/device/sms',{method:'POST',body:JSON.stringify({sender,message})});
-            d.ok?L('পাঠানো হয়েছে: '+sender,'ok'):L(d.error,'er')}catch(e){L('নেটওয়ার্ক সমস্যা','er')}}
-          window.onSmsReceived=(sender,message)=>sendSms(sender,message);
-          function nat(){try{return JSON.parse(NFNative.status())}catch(e){return null}}
-          function badge(id,ok){const e=$(id);e.textContent=ok?'Ready':'Action needed';e.className='b '+(ok?'ok':'wr')}
-          function refreshSetup(){const s=nat();if(!s)return;badge('s_sms',s.sms);badge('s_bat',s.bat);$('hint').textContent=(s.sms&&s.bat)?'':'⚠️ Setup বাকি আছে: Reader Setup চাপুন'}
-          function showSetup(){$('home').hidden=true;$('setup').hidden=false;refreshSetup()}
-          function showHome(){$('setup').hidden=true;$('home').hidden=false;refreshSetup()}
-          function ask(what){if(window.NFNative)NFNative[what]()}
-          refreshSetup();
-          if(S&&T){srv.value=S;tok.value=T;connect()}
+          const N=window.NFNative,$=id=>document.getElementById(id);
+          const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+                    const nj=(f,d)=>{try{return JSON.parse(N[f]())}catch(e){return d}};
+          let S=localStorage.nf_srv||'',T=localStorage.nf_tok||'',DEV=localStorage.nf_dev||'',connected=!!(S&&T),cur='v_conn',flt='all';
+          let ST=nj('getSettings',{});
+          ST.wl=ST.wl||[];ST.kw=ST.kw||[];ST.clean=ST.clean||[];if(ST.wlOn===undefined)ST.wlOn=true;if(ST.keepDays===undefined)ST.keepDays=7;
+          const save=()=>{try{N.saveSettings(JSON.stringify(ST))}catch(e){}};
+          const tgl=on=>`<span class="sw ${on?'on':''}"><i></i></span>`;
+          function toast(t){const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,2500)}
+          const MAIN=['v_dash','v_filters','v_settings'];
+          function go(id){cur=id;document.querySelectorAll('.view').forEach(v=>v.hidden=v.id!==id);
+            $('nav').hidden=!MAIN.includes(id);
+            document.querySelectorAll('.nav div').forEach(n=>n.classList.toggle('a',n.dataset.v===id));
+            const f=({v_dash:rDash,v_filters:rFilters,v_settings:rSettings,v_clean:rClean,v_kw:rKw,v_setup:rSetup})[id];if(f)f();scrollTo(0,0)}
+          const dfmt=d=>d.toLocaleDateString('en-GB',{weekday:'long',day:'2-digit',month:'long'});
+          function rDash(){
+            const L=nj('list',[]),rows=L.filter(m=>flt==='all'||m.status===flt);
+            let h=`<div class="card row"><div><div class="sub">${dfmt(new Date())}</div><b style="font-size:20px">${esc(DEV||'NF Pay Reader')}</b></div><button class="s" onclick="doSync()">⟳ Sync</button></div><div class="tabs">`;
+            for(const [k,n] of [['all','All'],['pending','Pending'],['synced','Synced'],['failed','Failed']])h+=`<div class="${flt===k?'a':''}" onclick="flt='${k}';rDash()">${n}</div>`;
+            h+='</div>';
+            if(!rows.length)h+='<p class="sub" style="text-align:center;margin-top:40px">কোনো SMS নেই</p>';
+            let day='';
+            for(const m of rows){const d=new Date(m.ts),dk=dfmt(d);
+              if(dk!==day){day=dk;h+=`<div class="day">${dk}</div>`}
+              h+=`<div class="m"><div class="row"><b>${esc(m.sender)}</b><span class="tag ${esc(m.status)}">${esc(m.status[0].toUpperCase()+m.status.slice(1))}</span></div><p>${esc(m.body)}</p><span class="sub">${d.toLocaleString('en-GB',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})}</span></div>`}
+            $('v_dash').innerHTML=h}
+          function doSync(){try{N.sync();toast('Sync শুরু হয়েছে')}catch(e){}}
+          function rFilters(){
+            let h=`<h1>Whitelist Senders</h1><div class="card"><input id="wn" placeholder="Sender নাম বা নম্বর, যেমন bKash"><button onclick="addWl()">+ Add</button></div>`;
+            if(!ST.wlOn)h+='<p class="wr">⚠️ Whitelist Sender Validation বন্ধ আছে, তালিকা কাজ করছে না।</p>';
+            h+='<div class="card">';
+            ST.wl.forEach((w,i)=>{h+=`<div class="row it"><div><b>${esc(w.n)}</b><div class="sub">Status ${w.on?'enabled - syncing transactions':'disabled - ignored'}</div></div><div class="row"><span onclick="delWl(${i})" class="er" style="font-size:20px;padding:6px">✕</span><span onclick="tglWl(${i})">${tgl(w.on)}</span></div></div>`});
+            if(!ST.wl.length)h+='<span class="sub">তালিকা খালি</span>';
+            $('v_filters').innerHTML=h+'</div>'}
+          function addWl(){const v=$('wn').value.trim();if(!v)return;if(ST.wl.some(w=>w.n.toLowerCase()===v.toLowerCase()))return toast('আগেই আছে');ST.wl.push({n:v,on:true});save();rFilters()}
+          function delWl(i){ST.wl.splice(i,1);save();rFilters()}
+          function tglWl(i){ST.wl[i].on=!ST.wl[i].on;save();rFilters()}
+          function rSettings(){
+            const s=nj('stats',{total:0,synced:0,pending:0,failed:0}),p=nj('status',{sms:true,bat:true}),mx=Math.max(s.total,1);
+            const bar=(n,c)=>`<div class="bc">${n}<div class="bar" style="height:${Math.round(n/mx*100)}%;background:${c}"></div></div>`;
+            $('v_settings').innerHTML=`<h1>Setting</h1>
+            <div class="card"><b>${esc(DEV||'Reader')}</b><div class="sub">${esc(S)}</div></div>
+            <div class="card"><div class="sub">DATA MANAGEMENT</div><div class="bars">${bar(s.total,'#2196f3')}${bar(s.synced,'#2bb24c')}${bar(s.pending,'#f0b429')}${bar(s.failed,'#ff5a6a')}</div><div class="lbl"><span>Total</span><span>Synced</span><span>Pending</span><span>Failed</span></div></div>
+            <h3>Storage</h3><div class="card lnk" onclick="go('v_clean')">SMS Cleaning Setting <span>›</span></div>
+            <h3>Filtering</h3><div class="card lnk" onclick="go('v_kw')">Ignore Keywords <span>›</span></div>
+            <h3>Core settings</h3><div class="card">
+              <div class="row it"><span>Whitelist Sender Validation</span><span onclick="ST.wlOn=!ST.wlOn;save();rSettings()">${tgl(ST.wlOn)}</span></div>
+              <div class="row it"><span>Battery Optimization Disabled</span><span onclick="ask('askBattery')">${tgl(p.bat)}</span></div>
+              <div class="row it" style="border:0"><span>Read SMS Permissions Enabled</span><span onclick="ask('askSms')">${tgl(p.sms)}</span></div>
+            </div>
+            <div class="card lnk" onclick="go('v_setup')">Reader Setup <span>›</span></div>
+            <h3>Test</h3><div class="card"><input id="ts" value="bKash"><textarea id="tm" rows="3" placeholder="টেস্ট SMS লিখুন" style="margin-top:8px"></textarea><button class="g" onclick="sendTest()">Send test SMS</button></div>
+            <button class="d" onclick="disc()">Disconnect Reader</button>`}
+          function sendTest(){const m=$('tm').value.trim();if(!m)return toast('SMS লিখুন');try{N.addTest($('ts').value.trim()||'bKash',m);toast('পাঠানো হচ্ছে, Dashboard দেখুন')}catch(e){}}
+          function disc(){try{N.clear()}catch(e){}localStorage.removeItem('nf_srv');localStorage.removeItem('nf_tok');localStorage.removeItem('nf_dev');S=T=DEV='';connected=false;$('tok').value='';go('v_conn')}
+          function rClean(){
+            const o=[[1,'1 day'],[3,'3 days'],[7,'7 days'],[30,'30 days'],[0,'Forever']];
+            $('v_clean').innerHTML=`<h1>SMS Cleaning Setting</h1><h3>Keep local messages for</h3>
+            <select onchange="ST.keepDays=+this.value;save()">${o.map(([v,n])=>`<option value="${v}" ${ST.keepDays===v?'selected':''}>${n}</option>`).join('')}</select>
+            <h3>Clean only SMS with status</h3><div class="card">${['pending','synced','failed'].map(k=>`<div class="row it" onclick="tc('${k}')"><b>${k.toUpperCase()}</b>${tgl(ST.clean.includes(k))}</div>`).join('')}</div>
+            <p class="sub">PENDING বা FAILED মুছলে সেগুলো আর সার্ভারে যাবে না।</p>
+            <button class="d" id="cb" onclick="cleanAll()">Clean all message</button>`}
+          function tc(k){ST.clean=ST.clean.includes(k)?ST.clean.filter(x=>x!==k):[...ST.clean,k];save();rClean()}
+          let cc=0;
+          function cleanAll(){const b=$('cb');if(!cc){cc=1;b.textContent='আবার চাপুন, নিশ্চিত?';setTimeout(()=>{cc=0;if($('cb'))$('cb').textContent='Clean all message'},3000)}
+            else{cc=0;try{N.cleanAll();toast('মোছা হচ্ছে')}catch(e){}b.textContent='Clean all message'}}
+          function rKw(){
+            $('v_kw').innerHTML=`<h1>Ignore Keywords</h1><p class="sub">এই শব্দ থাকলে SMS উপেক্ষা করা হবে, সার্ভারে যাবে না।</p>
+            <div class="card"><input id="kn" placeholder="যেমন otp"><button onclick="addKw()">Add Keyword</button></div>
+            <div class="card">${ST.kw.map((k,i)=>`<div class="row it"><span>${esc(k)}</span><span onclick="delKw(${i})" class="er" style="font-size:20px">✕</span></div>`).join('')||'<span class="sub">কিছু নেই</span>'}</div>`}
+          function addKw(){const v=$('kn').value.trim().toLowerCase();if(!v)return;if(!ST.kw.includes(v))ST.kw.push(v);save();rKw()}
+          function delKw(i){ST.kw.splice(i,1);save();rKw()}
+          function rSetup(){
+            const p=nj('status',{sms:true,bat:true}),b=ok=>`<span class="b ${ok?'ok':'wr'}">${ok?'Ready':'Action needed'}</span>`;
+                        $('v_setup').innerHTML=`<h1>Reader Setup</h1>
+            <div class="card"><div class="row"><b>SMS Permission</b>${b(p.sms)}</div><p class="sub">bKash/Nagad-এর পেমেন্ট SMS পড়ার জন্য দরকার।</p><button class="g" onclick="ask('askSms')">Allow</button></div>
+            <div class="card"><div class="row"><b>Unrestricted Background Access</b>${b(p.bat)}</div><p class="sub">স্ক্রিন বন্ধ থাকলেও SMS পড়া চালু রাখে।</p><button class="g" onclick="ask('askBattery')">Allow unrestricted</button></div>
+            <div class="card"><div class="row"><b>Device Auto Start</b><span class="b ok">Recommended</span></div><p class="sub">ফোন রিস্টার্টের পরেও অ্যাপ চালু থাকবে।</p><button class="g" onclick="ask('openAutoStart')">Open auto-start settings</button></div>
+            <button onclick="nfBack()">Done</button>`}
+          function ask(w){try{N[w]()}catch(e){}}
+          async function ping(){const r=await fetch(S+'/api/device/ping',{headers:{Authorization:'Device '+T}});return r.json()}
+          async function connect(){S=$('srv').value.trim().replace(/\/$/,'');T=$('tok').value.trim();$('cerr').textContent='';
+            if(!S||!T){$('cerr').textContent='Base URL আর API Key দিন';return}
+            try{const d=await ping();if(!d.ok)throw Error(d.error||'ব্যর্থ');
+              localStorage.nf_srv=S;localStorage.nf_tok=T;localStorage.nf_dev=DEV=d.device;try{N.saveConfig(S,T)}catch(e){}
+              connected=true;toast('সংযুক্ত: '+d.device);go('v_dash')}catch(e){$('cerr').textContent='ব্যর্থ: '+e.message}}
+          window.nfBack=()=>{if(cur==='v_clean'||cur==='v_kw'){go('v_settings');return 1}if(cur==='v_setup'){go(connected?'v_settings':'v_conn');return 1}return 0};
+          window.nfRefresh=()=>{if(cur==='v_dash')rDash();else if(cur==='v_settings')rSettings();else if(cur==='v_setup')rSetup()};
+          if(connected){try{N.saveConfig(S,T)}catch(e){}go('v_dash');
+            ping().then(d=>{if(!d.ok)toast('API Key কাজ করছে না: '+d.error);else localStorage.nf_dev=DEV=d.device}).catch(()=>{})}
+          else{$('srv').value=S;go('v_conn')}
           </script></body></html>
           NFEOF
           mkdir -p android/app/src/main/java/com/nfpay/sms
@@ -172,7 +253,8 @@ jobs:
           import android.webkit.WebView
 
           class Bridge(private val act: MainActivity) {
-              private fun prefs() = act.getSharedPreferences("nf", 0)
+              private fun prefs() = Core.prefs(act)
+              private fun app() = act.applicationContext
 
               @JavascriptInterface
               fun saveConfig(server: String, token: String) {
@@ -181,7 +263,7 @@ jobs:
 
               @JavascriptInterface
               fun clear() {
-                  prefs().edit().clear().apply()
+                  prefs().edit().remove("server").remove("token").apply()
               }
 
               @JavascriptInterface
@@ -190,6 +272,38 @@ jobs:
                   val pm = act.getSystemService(Context.POWER_SERVICE) as PowerManager
                   val bat = Build.VERSION.SDK_INT < 23 || pm.isIgnoringBatteryOptimizations(act.packageName)
                   return "{\"sms\":$sms,\"bat\":$bat}"
+              }
+
+              @JavascriptInterface
+              fun list(): String = Core.listJson(app())
+
+              @JavascriptInterface
+              fun stats(): String = Core.statsJson(app())
+
+              @JavascriptInterface
+              fun getSettings(): String = Core.settings(app()).toString()
+
+              @JavascriptInterface
+              fun saveSettings(json: String) {
+                  prefs().edit().putString("settings", json).apply()
+              }
+
+              @JavascriptInterface
+              fun sync() {
+                  Thread { Core.syncAll(app()) }.start()
+              }
+
+              @JavascriptInterface
+              fun cleanAll() {
+                  Thread { Core.clean(app(), true) }.start()
+              }
+
+              @JavascriptInterface
+              fun addTest(sender: String, body: String) {
+                  Thread {
+                      val id = Core.insert(app(), sender, body)
+                      if (id > 0) Core.sendOne(app(), id)
+                  }.start()
               }
 
               @JavascriptInterface
@@ -213,21 +327,30 @@ jobs:
                   web.settings.domStorageEnabled = true
                   web.addJavascriptInterface(Bridge(this), "NFNative")
                   web.loadUrl("file:///android_asset/index.html")
+                  // the SMS receiver and Sync tell the screen when the list changed
+                  Core.onChange = { runOnUiThread { refreshScreen() } }
               }
 
-              // coming back from a permission popup or a settings screen: refresh the Ready / Action needed labels
+              override fun onDestroy() {
+                  Core.onChange = null
+                  super.onDestroy()
+              }
+
+              // coming back from a permission popup or a settings screen: refresh labels, and tidy old SMS
               override fun onResume() {
                   super.onResume()
-                  refreshSetup()
+                  refreshScreen()
+                  val app = applicationContext
+                  Thread { Core.clean(app, false) }.start()
               }
 
               override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
                   super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-                  refreshSetup()
+                  refreshScreen()
               }
 
-              private fun refreshSetup() {
-                  if (::web.isInitialized) web.evaluateJavascript("window.refreshSetup&&refreshSetup()", null)
+              private fun refreshScreen() {
+                  if (::web.isInitialized) web.evaluateJavascript("window.nfRefresh&&nfRefresh()", null)
               }
 
               // Allow: show the Android popup. If the user denied it for good, the popup cannot show again, so open App settings.
@@ -251,7 +374,7 @@ jobs:
                       startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
                   } catch (e: Exception) {
                       try { startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) } catch (e2: Exception) { openAppSettings() }
-                  }
+                                        }
               }
 
               // Auto-start screens differ per brand: try the known ones, otherwise open this app's settings page.
@@ -283,8 +406,8 @@ jobs:
 
               @Deprecated("Deprecated in Java")
               override fun onBackPressed() {
-                  // inside Reader Setup, Back returns to the main screen instead of closing the app
-                  web.evaluateJavascript("(function(){var s=document.getElementById('setup');if(s&&!s.hidden){showHome();return 1}return 0})()") { r ->
+                  // inside a sub page, Back goes one step back instead of closing the app
+                  web.evaluateJavascript("window.nfBack?nfBack():0") { r ->
                       if (r != "1") super@MainActivity.onBackPressed()
                   }
               }
@@ -298,50 +421,231 @@ jobs:
           import android.content.Context
           import android.content.Intent
           import android.provider.Telephony
-          import org.json.JSONObject
-          import java.net.HttpURLConnection
-          import java.net.URL
 
-          // Runs even when the app is closed: reads each incoming SMS and posts it to the NF Pay server.
+          // Runs even when the app is closed: filters each incoming SMS, saves it on the phone and sends it to the NF Pay server.
           class SmsReceiver : BroadcastReceiver() {
               override fun onReceive(context: Context, intent: Intent) {
                   if (intent.action != Telephony.Sms.Intents.SMS_RECEIVED_ACTION) return
                   val msgs = Telephony.Sms.Intents.getMessagesFromIntent(intent) ?: return
                   if (msgs.isEmpty()) return
                   val sender = msgs[0].originatingAddress ?: ""
-                  // Forward ONLY real payment SMS (bKash/Nagad/Rocket/Upay/bank). OTPs, personal chats and
-                  // messages from ordinary phone numbers (possible fakes) are never sent to the server.
-                  val key = sender.lowercase().filter { it.isLetterOrDigit() }
-                  val phoneLike = Regex("^\\+?[0-9 -]{10,}\$").matches(sender.trim())
-                  val payment = key.contains("bkash") || key.contains("nagad") || key.contains("rocket") ||
-                      key.contains("upay") || key.contains("bank") || key == "16216"
-                  if (phoneLike || !payment) return
                   val body = msgs.joinToString("") { it.messageBody ?: "" }
-                  val prefs = context.getSharedPreferences("nf", 0)
-                  val server = prefs.getString("server", null) ?: return
-                  val token = prefs.getString("token", null) ?: return
+                  val app = context.applicationContext
                   val pending = goAsync()
                   Thread {
-                      // up to 3 tries so a short network drop does not lose a payment SMS
-                      for (attempt in 1..3) {
-                          try {
-                              val c = URL("$server/api/device/sms").openConnection() as HttpURLConnection
-                              c.requestMethod = "POST"
-                              c.setRequestProperty("Content-Type", "application/json")
-                              c.setRequestProperty("Authorization", "Device $token")
-                              c.doOutput = true
-                              c.connectTimeout = 15000
-                              c.readTimeout = 15000
-                              val json = JSONObject().put("sender", sender).put("message", body).toString()
-                              c.outputStream.use { it.write(json.toByteArray()) }
-                              val code = c.responseCode
-                              c.disconnect()
-                              if (code in 200..299) break
-                          } catch (e: Exception) { /* retry */ }
-                          Thread.sleep(3000L * attempt)
+                      try {
+                          if (Core.accepts(app, sender, body)) {
+                              val id = Core.insert(app, sender, body)
+                              if (id > 0) Core.sendOne(app, id)
+                              Core.clean(app, false)
+                          }
+                      } finally {
+                          pending.finish()
                       }
-                      pending.finish()
                   }.start()
+              }
+          }
+          NFEOF
+          cat > android/app/src/main/java/com/nfpay/sms/Core.kt <<'NFEOF'
+          package com.nfpay.sms
+
+          import android.content.ContentValues
+          import android.content.Context
+          import android.database.sqlite.SQLiteDatabase
+          import android.database.sqlite.SQLiteOpenHelper
+          import org.json.JSONArray
+          import org.json.JSONObject
+          import java.net.HttpURLConnection
+          import java.net.URL
+
+          class Db(ctx: Context) : SQLiteOpenHelper(ctx.applicationContext, "nfpay.db", null, 1) {
+              override fun onCreate(db: SQLiteDatabase) {
+                  db.execSQL("CREATE TABLE sms (id INTEGER PRIMARY KEY AUTOINCREMENT, sender TEXT, body TEXT, ts INTEGER, status TEXT)")
+              }
+
+              override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {}
+          }
+
+          // Shared by the SMS receiver (runs with the app closed) and the screen: local SMS list, filters, sending.
+          object Core {
+              @Volatile
+              var onChange: (() -> Unit)? = null
+
+              private var helper: Db? = null
+              private val busy = java.util.Collections.synchronizedSet(HashSet<Long>())
+
+              @Synchronized
+              private fun db(ctx: Context): SQLiteDatabase {
+                  if (helper == null) helper = Db(ctx)
+                  return helper!!.writableDatabase
+              }
+
+              fun prefs(ctx: Context) = ctx.getSharedPreferences("nf", 0)
+
+              private fun norm(s: String) = s.lowercase().filter { it.isLetterOrDigit() }
+
+              fun defaultSettings(): JSONObject {
+                  val wl = JSONArray()
+                  for (n in listOf("bKash", "NAGAD", "Rocket", "Upay", "16216", "BANK")) {
+                      wl.put(JSONObject().put("n", n).put("on", true))
+                  }
+                  val kw = JSONArray()
+                  for (k in listOf(
+                      "access code", "auth code", "confirmation code", "login code", "one time password", "otp",
+                      "pin", "security code", "use code", "verification code", "verification number", "your code is"
+                  )) kw.put(k)
+                  val clean = JSONArray()
+                  clean.put("synced")
+                  return JSONObject().put("wl", wl).put("wlOn", true).put("kw", kw).put("keepDays", 7).put("clean", clean)
+              }
+
+              fun settings(ctx: Context): JSONObject {
+                  val raw = prefs(ctx).getString("settings", null) ?: return defaultSettings()
+                  return try { JSONObject(raw) } catch (e: Exception) { defaultSettings() }
+              }
+
+              // Decides whether an incoming SMS may be saved and sent. Ordinary phone numbers are never accepted.
+              fun accepts(ctx: Context, sender: String, body: String): Boolean {
+                  if (Regex("^\\+?[0-9 -]{10,}\$").matches(sender.trim())) return false
+                  val s = settings(ctx)
+                  if (s.optBoolean("wlOn", true)) {
+                      val key = norm(sender)
+                      val wl = s.optJSONArray("wl") ?: JSONArray()
+                      var ok = false
+                      for (i in 0 until wl.length()) {
+                          val o = wl.getJSONObject(i)
+                          val n = norm(o.optString("n"))
+                          if (o.optBoolean("on", true) && n.isNotEmpty() && key.contains(n)) { ok = true; break }
+                      }
+                      if (!ok) return false
+                  }
+                  val kw = s.optJSONArray("kw") ?: JSONArray()
+                  val low = body.lowercase()
+                  for (i in 0 until kw.length()) {
+                      val k = kw.optString(i).trim().lowercase()
+                      if (k.isNotEmpty() && Regex("\\b" + Regex.escape(k) + "\\b").containsMatchIn(low)) return false
+                  }
+                  return true
+              }
+
+              fun insert(ctx: Context, sender: String, body: String): Long {
+                  val v = ContentValues()
+                  v.put("sender", sender)
+                  v.put("body", body)
+                  v.put("ts", System.currentTimeMillis())
+                  v.put("status", "pending")
+                  val id = db(ctx).insert("sms", null, v)
+                  onChange?.invoke()
+                  return id
+              }
+
+              private fun setStatus(ctx: Context, id: Long, status: String) {
+                  val v = ContentValues()
+                  v.put("status", status)
+                                    db(ctx).update("sms", v, "id=?", arrayOf(id.toString()))
+                  onChange?.invoke()
+              }
+
+              // true when the server accepted the SMS. Up to 3 tries so a short network drop does not lose a payment SMS.
+              private fun post(ctx: Context, sender: String, body: String): Boolean {
+                  val p = prefs(ctx)
+                  val server = p.getString("server", null) ?: return false
+                  val token = p.getString("token", null) ?: return false
+                  for (attempt in 1..3) {
+                      try {
+                          val c = URL("$server/api/device/sms").openConnection() as HttpURLConnection
+                          c.requestMethod = "POST"
+                          c.setRequestProperty("Content-Type", "application/json")
+                          c.setRequestProperty("Authorization", "Device $token")
+                          c.doOutput = true
+                          c.connectTimeout = 15000
+                          c.readTimeout = 15000
+                          val json = JSONObject().put("sender", sender).put("message", body).toString()
+                          c.outputStream.use { it.write(json.toByteArray()) }
+                          val code = c.responseCode
+                          c.disconnect()
+                          if (code in 200..299) return true
+                          if (code in 400..499) return false
+                      } catch (e: Exception) { /* retry */ }
+                      if (attempt < 3) Thread.sleep(3000L * attempt)
+                  }
+                  return false
+              }
+
+              fun sendOne(ctx: Context, id: Long) {
+                  if (!busy.add(id)) return
+                  try {
+                      var sender = ""
+                      var body = ""
+                      var found = false
+                      db(ctx).rawQuery("SELECT sender, body FROM sms WHERE id=?", arrayOf(id.toString())).use {
+                          if (it.moveToFirst()) {
+                              sender = it.getString(0)
+                              body = it.getString(1)
+                              found = true
+                          }
+                      }
+                      if (found) setStatus(ctx, id, if (post(ctx, sender, body)) "synced" else "failed")
+                  } finally {
+                      busy.remove(id)
+                  }
+              }
+
+              fun syncAll(ctx: Context) {
+                  val ids = ArrayList<Long>()
+                  db(ctx).rawQuery("SELECT id FROM sms WHERE status != 'synced' ORDER BY id", null).use {
+                      while (it.moveToNext()) ids.add(it.getLong(0))
+                  }
+                  for (id in ids) sendOne(ctx, id)
+              }
+
+              fun listJson(ctx: Context): String {
+                  val arr = JSONArray()
+                  db(ctx).rawQuery("SELECT id, sender, body, ts, status FROM sms ORDER BY id DESC LIMIT 300", null).use {
+                      while (it.moveToNext()) {
+                          arr.put(
+                              JSONObject().put("id", it.getLong(0)).put("sender", it.getString(1))
+                                  .put("body", it.getString(2)).put("ts", it.getLong(3)).put("status", it.getString(4))
+                          )
+                      }
+                  }
+                  return arr.toString()
+              }
+
+              fun statsJson(ctx: Context): String {
+                  var t = 0
+                  var s = 0
+                  var p = 0
+                  var f = 0
+                  db(ctx).rawQuery("SELECT status, COUNT(*) FROM sms GROUP BY status", null).use {
+                      while (it.moveToNext()) {
+                          val n = it.getInt(1)
+                          t += n
+                          when (it.getString(0)) {
+                              "synced" -> s = n
+                              "pending" -> p = n
+                              "failed" -> f = n
+                          }
+                      }
+                  }
+                  return "{\"total\":$t,\"synced\":$s,\"pending\":$p,\"failed\":$f}"
+              }
+
+              // all = true: delete every SMS with the chosen statuses. all = false: only the ones older than "keep for".
+              fun clean(ctx: Context, all: Boolean) {
+                  val s = settings(ctx)
+                  val st = s.optJSONArray("clean") ?: return
+                  if (st.length() == 0) return
+                  val args = ArrayList<String>()
+                  for (i in 0 until st.length()) args.add(st.optString(i))
+                  var where = "status IN (" + args.joinToString(",") { "?" } + ")"
+                  if (!all) {
+                      val days = s.optInt("keepDays", 7)
+                      if (days <= 0) return
+                      where += " AND ts < " + (System.currentTimeMillis() - days * 86400000L)
+                  }
+                  db(ctx).delete("sms", where, args.toTypedArray())
+                  onChange?.invoke()
               }
           }
           NFEOF
