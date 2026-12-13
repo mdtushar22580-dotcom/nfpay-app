@@ -1,1 +1,1040 @@
+name: Build NF Pay SMS APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Write Android project files
+        run: |
+          mkdir -p android/app
+          cat > android/app/build.gradle <<'NFEOF'
+          plugins {
+              id 'com.android.application'
+              id 'org.jetbrains.kotlin.android'
+          }
+          android {
+              namespace 'com.nfpay.sms'
+              compileSdk 34
+              defaultConfig {
+                  applicationId "com.nfpay.sms"
+                  minSdk 24
+                  targetSdk 34
+                  versionCode 1
+                  versionName "1.0"
+              }
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
+              kotlinOptions { jvmTarget = '17' }
+          }
+          NFEOF
+          mkdir -p android/app/src/main
+          cat > android/app/src/main/AndroidManifest.xml <<'NFEOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+              <uses-permission android:name="android.permission.RECEIVE_SMS" />
+              <uses-permission android:name="android.permission.READ_SMS" />
+              <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+              <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+              <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+              <application
+                  android:label="NF Pay SMS"
+                  android:icon="@mipmap/ic_launcher"
+                  android:roundIcon="@mipmap/ic_launcher_round"
+                  android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
+                  android:usesCleartextTraffic="false">
+                  <activity android:name=".MainActivity" android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+                  <service android:name=".ReaderService" android:exported="false" android:foregroundServiceType="specialUse">
+                      <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Reads payment SMS and sends them to the NF Pay server" />
+                  </service>
+                  <service android:name=".ScanJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
+                  <receiver android:name=".BootReceiver" android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.BOOT_COMPLETED" />
+                          <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                      </intent-filter>
+                  </receiver>
+                  <receiver android:name=".SmsReceiver" android:exported="true"
+                      android:permission="android.permission.BROADCAST_SMS">
+                      <intent-filter android:priority="999">
+                          <action android:name="android.provider.Telephony.SMS_RECEIVED" />
+                      </intent-filter>
+                  </receiver>
+              </application>
+          </manifest>
+          NFEOF
+          mkdir -p android/app/src/main/assets
+          cat > android/app/src/main/assets/index.html <<'NFEOF'
+          <!doctype html>
+          <html lang="bn"><head><meta charset="utf-8">
+          <meta name="viewport" content="width=device-width,initial-scale=1">
+          <title>NF Pay Reader</title>
+          <style>
+          [hidden]{display:none!important}
+          *{box-sizing:border-box}
+          body{margin:0;font-family:system-ui,sans-serif;background:#0d1030;color:#eef0ff}
+          .view{padding:18px 16px 110px;max-width:520px;margin:0 auto}
+          h1{font-size:26px;margin:6px 0 16px}
+          h3{font-size:12px;letter-spacing:.08em;color:#8d93c4;margin:22px 4px 8px;text-transform:uppercase}
+          .card{background:#212649;border-radius:20px;padding:16px;margin-bottom:12px}
+          input,select,textarea{width:100%;padding:13px;border:1px solid #343b6e;border-radius:14px;background:#161a40;color:#fff;font-size:15px}
+          label.l{display:block;font-weight:700;margin:10px 0 6px}
+          button{width:100%;padding:14px;border:0;border-radius:14px;background:#2f4bff;color:#fff;font-size:16px;font-weight:700;margin-top:12px}
+                    button.g{background:#2c3266;color:#b9c2ff}
+          button.d{background:#2b1226;color:#ff5a6a}
+          button.s{width:auto;padding:9px 18px;margin:0;border-radius:99px;background:#dfe3ff;color:#1a1d3a}
+          .row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+          .sub{color:#8d93c4;font-size:14px}.ok{color:#3ecf7a}.wr{color:#f0b429}.er{color:#ff5a6a}.b{font-weight:700;font-size:14px}
+          .sw{width:50px;height:28px;border-radius:99px;background:#3a4070;position:relative;flex:none;display:inline-block}
+          .sw i{position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#0d1030}
+          .sw.on{background:#2f4bff}.sw.on i{left:25px;background:#fff}
+          .tabs{display:flex;border-bottom:1px solid #2c3266;margin:14px -16px 0}
+          .tabs div{flex:1;text-align:center;padding:12px 0;color:#8d93c4;font-weight:600}
+          .tabs .a{color:#fff;border-bottom:3px solid #fff}
+          .day{font-weight:700;margin:18px 4px 8px;color:#cfd4ff}
+          .m{background:#212649;border-radius:18px;padding:14px;margin-bottom:10px}
+          .m b{font-size:18px}
+          .m p{margin:8px 0;color:#b9c2ff;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
+          .tag{font-size:13px;padding:5px 10px;border-radius:8px;background:#1d3a2d;color:#3ecf7a}
+          .tag.pending{background:#3d3418;color:#f0b429}.tag.failed{background:#3d1a22;color:#ff5a6a}
+          .nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:#161a40;border-top:1px solid #2c3266;padding:8px 0 10px}
+          .nav div{flex:1;text-align:center;color:#8d93c4;font-size:13px}
+          .nav div b{display:block;font-size:22px;font-weight:400}
+          .nav .a{color:#4d68ff}
+          .bars{display:flex;gap:14px;align-items:flex-end;height:140px;margin-top:10px;border-bottom:1px solid #3a4070}
+          .bc{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;font-size:12px;color:#b9c2ff}
+          .bar{width:60%;border-radius:10px 10px 0 0;min-height:3px}
+          .lbl{display:flex;gap:14px;font-size:12px;color:#b9c2ff;text-align:center;margin-top:6px}.lbl span{flex:1}
+          .lnk{display:flex;justify-content:space-between;padding:18px 16px;font-size:17px}
+          .it{padding:12px 0;border-bottom:1px solid #2c3266}
+          #toast{position:fixed;left:16px;right:16px;bottom:84px;background:#fff;color:#111;padding:12px 14px;border-radius:12px;font-size:14px;z-index:9}
+          #splash{position:fixed;inset:0;z-index:99;background:#0d1030;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:opacity .5s}
+          #splash.out{opacity:0;pointer-events:none}
+          #splash img{width:120px;height:120px;object-fit:contain;animation:spIn .9s ease-out both,spPulse 1.6s ease-in-out .9s infinite}
+          #splash .spn{margin-top:18px;font-size:30px;font-weight:800;letter-spacing:6px;color:#fff;animation:spUp .8s ease-out .3s both}
+          #splash .sps{margin-top:6px;font-size:13px;letter-spacing:2px;color:#8d93c4;animation:spUp .8s ease-out .5s both}
+          #splash .spb{margin-top:34px;width:180px;height:6px;border-radius:99px;background:#2c3266;overflow:hidden}
+          #splash .spb i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#4d68ff,#9b8cff);animation:spLoad 2.2s ease-in-out forwards}
+          @keyframes spIn{from{opacity:0;transform:scale(.5)}to{opacity:1;transform:scale(1)}}
+          @keyframes spPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
+          @keyframes spUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+          @keyframes spLoad{0%{width:0}60%{width:70%}100%{width:100%}}
+          </style></head><body>
+          <div id="splash"><img src="logo.png" alt="" onerror="this.onerror=null;this.src='https://i.supaimg.com/7c5229c6-5d12-4f3a-a1cc-18077511715f/bfa50e81-3559-426a-b7e9-65aa6ed66639.png'"><div class="spn">NF PAY</div><div class="sps">SMS READER</div><div class="spb"><i></i></div></div>
+          <div id="v_conn" class="view" hidden>
+            <div style="text-align:center"><img src="https://i.supaimg.com/7c5229c6-5d12-4f3a-a1cc-18077511715f/bfa50e81-3559-426a-b7e9-65aa6ed66639.png" alt="" style="width:96px;height:96px;object-fit:contain" onerror="this.remove()"></div>
+            <h1 style="text-align:center">NF Pay Reader</h1>
+            <div class="card">
+              <label class="l">Base URL</label>
+              <input id="srv" placeholder="https://nfpay.xxx.workers.dev" autocapitalize="none" autocorrect="off">
+              <label class="l">API Key</label>
+              <input id="tok" placeholder="Dashboard → Devices থেকে কপি করুন" autocapitalize="none" autocorrect="off">
+              <button onclick="connect()">Connect Reader</button>
+              <div id="cerr" class="er" style="margin-top:10px"></div>
+            </div>
+            <button class="g" onclick="go('v_setup')">Reader Setup</button>
+          </div>
+          <div id="v_dash" class="view" hidden></div>
+          <div id="v_filters" class="view" hidden></div>
+          <div id="v_settings" class="view" hidden></div>
+          <div id="v_clean" class="view" hidden></div>
+          <div id="v_kw" class="view" hidden></div>
+          <div id="v_setup" class="view" hidden></div>
+          <div id="nav" class="nav" hidden>
+            <div data-v="v_dash" onclick="go('v_dash')"><b>🏠</b>Dashboard</div>
+            <div data-v="v_filters" onclick="go('v_filters')"><b>🎛</b>Filters</div>
+            <div data-v="v_settings" onclick="go('v_settings')"><b>⚙️</b>Settings</div>
+          </div>
+          <div id="toast" hidden></div>
+          <script>
+          const N=window.NFNative,$=id=>document.getElementById(id);
+          const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+          const nj=(f,d)=>{try{return JSON.parse(N[f]())}catch(e){return d}};
+          const LOGO='https://i.supaimg.com/7c5229c6-5d12-4f3a-a1cc-18077511715f/bfa50e81-3559-426a-b7e9-65aa6ed66639.png';
+          let addOpen=false,addTxt='',addGw='bKash';
+          let S=localStorage.nf_srv||'',T=localStorage.nf_tok||'',DEV=localStorage.nf_dev||'',connected=!!(S&&T),cur='v_conn',flt='all';
+          let ST=nj('getSettings',{});
+          ST.wl=ST.wl||[];ST.kw=ST.kw||[];ST.clean=ST.clean||[];if(ST.wlOn===undefined)ST.wlOn=true;if(ST.keepDays===undefined)ST.keepDays=7;
+          const save=()=>{try{N.saveSettings(JSON.stringify(ST))}catch(e){}};
+          const tgl=on=>`<span class="sw ${on?'on':''}"><i></i></span>`;
+          function toast(t){const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,2500)}
+          const MAIN=['v_dash','v_filters','v_settings'];
+          function go(id){cur=id;document.querySelectorAll('.view').forEach(v=>v.hidden=v.id!==id);
+            $('nav').hidden=!MAIN.includes(id);
+            document.querySelectorAll('.nav div').forEach(n=>n.classList.toggle('a',n.dataset.v===id));
+            const f=({v_dash:rDash,v_filters:rFilters,v_settings:rSettings,v_clean:rClean,v_kw:rKw,v_setup:rSetup})[id];if(f)f();scrollTo(0,0)}
+          const dfmt=d=>d.toLocaleDateString('en-GB',{weekday:'long',day:'2-digit',month:'long'});
+          function rDash(){
+            const L=nj('list',[]),rows=L.filter(m=>flt==='all'||m.status===flt);
+            const p=nj('status',{sms:true,bat:true,notif:true});
+            let h=`<div class="card row"><div class="row" style="justify-content:flex-start"><img src="${LOGO}" alt="" style="width:46px;height:46px;border-radius:50%;object-fit:cover" onerror="this.remove()"><div><div class="sub">${dfmt(new Date())}</div><b style="font-size:20px">${esc(DEV||'NF Pay Reader')}</b></div></div><div class="row"><button class="s" style="padding:6px 14px;font-size:24px;line-height:1" onclick="addOpen=!addOpen;rDash()">＋</button><button class="s" onclick="doSync()">⟳ Sync</button></div></div>`;
+            if(!(p.sms&&p.bat&&p.notif))h+='<div class="card wr" onclick="go(\'v_setup\')">⚠️ Reader Setup বাকি আছে। SMS দ্রুত পেতে এখানে চাপুন।</div>';
+            if(addOpen)h+=`<div class="card"><b>SMS যোগ করুন</b><div class="sub">নেটওয়ার্ক না থাকায় যে SMS যায়নি, সেটা কপি করে দিন</div><select id="ag" onchange="addGw=this.value" style="margin-top:8px">${[['bKash','bKash'],['NAGAD','Nagad'],['Upay','Upay'],['16216','Rocket']].map(([v,n])=>`<option value="${v}" ${addGw===v?'selected':''}>${n}</option>`).join('')}</select><textarea id="at" rows="4" placeholder="পুরো SMS পেস্ট করুন" oninput="addTxt=this.value" style="margin-top:8px">${esc(addTxt)}</textarea><button onclick="addSms()">Add &amp; Sync</button></div>`;
+            h+='<div class="tabs">';
+            for(const [k,n] of [['all','All'],['pending','Pending'],['synced','Synced'],['failed','Failed']])h+=`<div class="${flt===k?'a':''}" onclick="flt='${k}';rDash()">${n}</div>`;
+            h+='</div>';
+            if(!rows.length)h+='<p class="sub" style="text-align:center;margin-top:40px">কোনো SMS নেই</p>';
+            let day='';
+            for(const m of rows){const d=new Date(m.ts),dk=dfmt(d);
+              if(dk!==day){day=dk;h+=`<div class="day">${dk}</div>`}
+              h+=`<div class="m"><div class="row"><b>${esc(m.sender)}</b><span class="tag ${esc(m.status)}">${esc(m.status[0].toUpperCase()+m.status.slice(1))}</span></div><p>${esc(m.body)}</p><span class="sub">${d.toLocaleString('en-GB',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})}</span></div>`}
+            $('v_dash').innerHTML=h}
+          function addSms(){const t=addTxt.trim();if(!t)return toast('SMS পেস্ট করুন');let r='';try{r=N.addManual(addGw,t)}catch(e){}
+            if(r==='dup')return toast('এই SMS আগেই যোগ করা আছে');if(r!=='ok')return toast('যোগ করা যায়নি');
+            addTxt='';addOpen=false;toast('যোগ হয়েছে, সার্ভারে পাঠানো হচ্ছে');rDash()}
+          function doSync(){try{N.sync();toast('Sync শুরু হয়েছে')}catch(e){}}
+          function rFilters(){
+            let h=`<h1>Whitelist Senders</h1><div class="card"><input id="wn" placeholder="Sender নাম বা নম্বর, যেমন bKash"><button onclick="addWl()">+ Add</button></div>`;
+                        if(!ST.wlOn)h+='<p class="wr">⚠️ Whitelist Sender Validation বন্ধ আছে, তালিকা কাজ করছে না।</p>';
+            h+='<div class="card">';
+            ST.wl.forEach((w,i)=>{h+=`<div class="row it"><div><b>${esc(w.n)}</b><div class="sub">Status ${w.on?'enabled - syncing transactions':'disabled - ignored'}</div></div><div class="row"><span onclick="delWl(${i})" class="er" style="font-size:20px;padding:6px">✕</span><span onclick="tglWl(${i})">${tgl(w.on)}</span></div></div>`});
+            if(!ST.wl.length)h+='<span class="sub">তালিকা খালি</span>';
+            $('v_filters').innerHTML=h+'</div>'}
+          function addWl(){const v=$('wn').value.trim();if(!v)return;if(ST.wl.some(w=>w.n.toLowerCase()===v.toLowerCase()))return toast('আগেই আছে');ST.wl.push({n:v,on:true});save();rFilters()}
+          function delWl(i){ST.wl.splice(i,1);save();rFilters()}
+          function tglWl(i){ST.wl[i].on=!ST.wl[i].on;save();rFilters()}
+          function rSettings(){
+            const s=nj('stats',{total:0,synced:0,pending:0,failed:0}),p=nj('status',{sms:true,bat:true}),mx=Math.max(s.total,1);
+            const bar=(n,c)=>`<div class="bc">${n}<div class="bar" style="height:${Math.round(n/mx*100)}%;background:${c}"></div></div>`;
+            $('v_settings').innerHTML=`<h1>Setting</h1>
+            <div class="card"><b>${esc(DEV||'Reader')}</b><div class="sub">${esc(S)}</div></div>
+            <div class="card"><div class="sub">DATA MANAGEMENT</div><div class="bars">${bar(s.total,'#2196f3')}${bar(s.synced,'#2bb24c')}${bar(s.pending,'#f0b429')}${bar(s.failed,'#ff5a6a')}</div><div class="lbl"><span>Total</span><span>Synced</span><span>Pending</span><span>Failed</span></div></div>
+            <h3>Storage</h3><div class="card lnk" onclick="go('v_clean')">SMS Cleaning Setting <span>›</span></div>
+            <h3>Filtering</h3><div class="card lnk" onclick="go('v_kw')">Ignore Keywords <span>›</span></div>
+            <h3>Core settings</h3><div class="card">
+              <div class="row it"><span>Whitelist Sender Validation</span><span onclick="ST.wlOn=!ST.wlOn;save();rSettings()">${tgl(ST.wlOn)}</span></div>
+              <div class="row it"><span>Battery Optimization Disabled</span><span onclick="ask('askBattery')">${tgl(p.bat)}</span></div>
+              <div class="row it" style="border:0"><span>Read SMS Permissions Enabled</span><span onclick="ask('askSms')">${tgl(p.sms)}</span></div>
+            </div>
+            <div class="card lnk" onclick="go('v_setup')">Reader Setup <span>›</span></div>
+            <button class="d" onclick="disc()">Disconnect Reader</button>`}
+          function disc(){try{N.clear()}catch(e){}localStorage.removeItem('nf_srv');localStorage.removeItem('nf_tok');localStorage.removeItem('nf_dev');S=T=DEV='';connected=false;$('tok').value='';go('v_conn')}
+          function rClean(){
+            const o=[[1,'1 day'],[3,'3 days'],[7,'7 days'],[30,'30 days'],[0,'Forever']];
+            $('v_clean').innerHTML=`<h1>SMS Cleaning Setting</h1><h3>Keep local messages for</h3>
+            <select onchange="ST.keepDays=+this.value;save()">${o.map(([v,n])=>`<option value="${v}" ${ST.keepDays===v?'selected':''}>${n}</option>`).join('')}</select>
+            <h3>Clean only SMS with status</h3><div class="card">${['pending','synced','failed'].map(k=>`<div class="row it" onclick="tc('${k}')"><b>${k.toUpperCase()}</b>${tgl(ST.clean.includes(k))}</div>`).join('')}</div>
+            <p class="sub">PENDING বা FAILED মুছলে সেগুলো আর সার্ভারে যাবে না।</p>
+            <button class="d" id="cb" onclick="cleanAll()">Clean all message</button>`}
+          function tc(k){ST.clean=ST.clean.includes(k)?ST.clean.filter(x=>x!==k):[...ST.clean,k];save();rClean()}
+          let cc=0;
+          function cleanAll(){const b=$('cb');if(!cc){cc=1;b.textContent='আবার চাপুন, নিশ্চিত?';setTimeout(()=>{cc=0;if($('cb'))$('cb').textContent='Clean all message'},3000)}
+            else{cc=0;try{N.cleanAll();toast('মোছা হচ্ছে')}catch(e){}b.textContent='Clean all message'}}
+          function rKw(){
+            $('v_kw').innerHTML=`<h1>Ignore Keywords</h1><p class="sub">এই শব্দ থাকলে SMS উপেক্ষা করা হবে, সার্ভারে যাবে না।</p>
+            <div class="card"><input id="kn" placeholder="যেমন otp"><button onclick="addKw()">Add Keyword</button></div>
+            <div class="card">${ST.kw.map((k,i)=>`<div class="row it"><span>${esc(k)}</span><span onclick="delKw(${i})" class="er" style="font-size:20px">✕</span></div>`).join('')||'<span class="sub">কিছু নেই</span>'}</div>`}
+          function addKw(){const v=$('kn').value.trim().toLowerCase();if(!v)return;if(!ST.kw.includes(v))ST.kw.push(v);save();rKw()}
+          function delKw(i){ST.kw.splice(i,1);save();rKw()}
+          function rSetup(){
+            const p=nj('status',{sms:true,bat:true,notif:true}),b=ok=>`<span class="b ${ok?'ok':'wr'}">${ok?'Ready':'Action needed'}</span>`;
+            $('v_setup').innerHTML=`<h1>Reader Setup</h1>
+            <div class="card"><div class="row"><b>SMS Permission</b>${b(p.sms)}</div><p class="sub">bKash/Nagad-এর পেমেন্ট SMS পড়ার জন্য দরকার।</p><button class="g" onclick="ask('askSms')">Allow</button></div>
+            <div class="card"><div class="row"><b>Always-on Notification</b>${b(p.notif)}</div><p class="sub">নোটিফিকেশন চালু থাকলে অ্যাপ ব্যাকগ্রাউন্ডে সবসময় সক্রিয় থাকে, SMS দ্রুত আসে।</p><button class="g" onclick="ask('askNotif')">Allow</button></div>
+            <div class="card"><div class="row"><b>Unrestricted Background Access</b>${b(p.bat)}</div><p class="sub">স্ক্রিন বন্ধ থাকলেও SMS পড়া চালু রাখে।</p><button class="g" onclick="ask('askBattery')">Allow unrestricted</button></div>
+            <div class="card"><div class="row"><b>Device Auto Start</b><span class="b ok">Recommended</span></div><p class="sub">ফোন রিস্টার্টের পরেও অ্যাপ চালু থাকবে।</p><button class="g" onclick="ask('openAutoStart')">Open auto-start settings</button></div>
+            <button onclick="nfBack()">Done</button>`}
+          function ask(w){try{N[w]()}catch(e){}}
+          async function ping(){const r=await fetch(S+'/api/device/ping',{headers:{Authorization:'Device '+T}});return r.json()}
+          async function connect(){S=$('srv').value.trim().replace(/\/$/,'');T=$('tok').value.trim();$('cerr').textContent='';
+            if(!S||!T){$('cerr').textContent='Base URL আর API Key দিন';return}
+            try{const d=await ping();if(!d.ok)throw Error(d.error||'ব্যর্থ');
+              localStorage.nf_srv=S;localStorage.nf_tok=T;localStorage.nf_dev=DEV=d.device;try{N.saveConfig(S,T)}catch(e){}
+              connected=true;toast('সংযুক্ত: '+d.device);go('v_dash');try{N.askAll()}catch(e){}}catch(e){$('cerr').textContent='ব্যর্থ: '+e.message}}
+          window.nfBack=()=>{if(cur==='v_clean'||cur==='v_kw'){go('v_settings');return 1}if(cur==='v_setup'){go(connected?'v_settings':'v_conn');return 1}return 0};
+          window.nfRefresh=()=>{if(cur==='v_dash')rDash();else if(cur==='v_settings')rSettings();else if(cur==='v_setup')rSetup()};
+          if(connected){try{N.saveConfig(S,T)}catch(e){}go('v_dash');
+            ping().then(d=>{if(!d.ok)toast('API Key কাজ করছে না: '+d.error);else localStorage.nf_dev=DEV=d.device}).catch(()=>{})}
+          else{$('srv').value=S;go('v_conn')}
+          </script>
+          <script>setTimeout(function(){var e=document.getElementById('splash');if(!e)return;e.classList.add('out');setTimeout(function(){e.remove()},600)},2300)</script></body></html>
+          NFEOF
+          mkdir -p android/app/src/main/java/com/nfpay/sms
+          cat > android/app/src/main/java/com/nfpay/sms/MainActivity.kt <<'NFEOF'
+          package com.nfpay.sms
+
+          import android.Manifest
+          import android.app.Activity
+          import android.content.ComponentName
+          import android.content.Context
+          import android.content.Intent
+          import android.content.pm.PackageManager
+          import android.net.Uri
+          import android.os.Build
+          import android.os.Bundle
+          import android.os.PowerManager
+          import android.provider.Settings
+          import android.webkit.JavascriptInterface
+          import android.webkit.WebView
+
+          class Bridge(private val act: MainActivity) {
+              private fun prefs() = Core.prefs(act)
+              private fun app() = act.applicationContext
+
+              @JavascriptInterface
+              fun saveConfig(server: String, token: String) {
+                  prefs().edit().putString("server", server).putString("token", token).apply()
+              }
+
+              @JavascriptInterface
+              fun clear() {
+                  prefs().edit().remove("server").remove("token").apply()
+              }
+
+              @JavascriptInterface
+              fun status(): String {
+                  val sms = act.checkSelfPermission(Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED
+                  val pm = act.getSystemService(Context.POWER_SERVICE) as PowerManager
+                  val bat = Build.VERSION.SDK_INT < 23 || pm.isIgnoringBatteryOptimizations(act.packageName)
+                  val notif = Build.VERSION.SDK_INT < 33 || act.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+                  return "{\"sms\":$sms,\"bat\":$bat,\"notif\":$notif}"
+              }
+
+              @JavascriptInterface
+              fun list(): String = Core.listJson(app())
+
+              @JavascriptInterface
+              fun stats(): String = Core.statsJson(app())
+
+              @JavascriptInterface
+              fun getSettings(): String = Core.settings(app()).toString()
+
+              @JavascriptInterface
+              fun saveSettings(json: String) {
+                  prefs().edit().putString("settings", json).apply()
+              }
+
+              @JavascriptInterface
+              fun sync() {
+                  Thread { Core.syncAll(app()) }.start()
+              }
+
+              @JavascriptInterface
+              fun cleanAll() {
+                  Thread { Core.clean(app(), true) }.start()
+              }
+
+              // "+" in the app: an SMS pasted by hand is saved on the phone and sent to the server like a received one
+              @JavascriptInterface
+              fun addManual(sender: String, body: String): String {
+                  val text = body.trim()
+                  if (text.isEmpty()) return "empty"
+                  if (Core.exists(app(), text)) return "dup"
+                  Thread {
+                      val id = Core.insert(app(), sender, text)
+                      if (id > 0) Core.sendOne(app(), id)
+                  }.start()
+                  return "ok"
+              }
+
+              @JavascriptInterface
+              fun askAll() { act.runOnUiThread { act.askAll() } }
+
+              @JavascriptInterface
+              fun askSms() { act.runOnUiThread { act.askSms() } }
+
+              @JavascriptInterface
+              fun askBattery() { act.runOnUiThread { act.askBattery() } }
+
+              @JavascriptInterface
+              fun askNotif() { act.runOnUiThread { act.askNotif() } }
+
+              @JavascriptInterface
+              fun openAutoStart() { act.runOnUiThread { act.openAutoStart() } }
+          }
+
+          class MainActivity : Activity() {
+              private lateinit var web: WebView
+
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  web = WebView(this)
+                  web.setBackgroundColor(0xFF0D1030.toInt())
+                  setContentView(web)
+                  web.settings.javaScriptEnabled = true
+                  web.settings.domStorageEnabled = true
+                  web.addJavascriptInterface(Bridge(this), "NFNative")
+                  web.loadUrl("file:///android_asset/index.html")
+                  // the SMS receiver and Sync tell the screen when the list changed
+                  Core.onChange = { runOnUiThread { refreshScreen() } }
+              }
+
+              override fun onDestroy() {
+                  Core.onChange = null
+                  super.onDestroy()
+              }
+
+              // coming back from a permission popup or a settings screen: refresh labels, and tidy old SMS
+              override fun onResume() {
+                  super.onResume()
+                  refreshScreen()
+                  if (checkSelfPermission(Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED) {
+                      Core.startReader(this)
+                      if (checkSelfPermission(Manifest.permission.READ_SMS) != PackageManager.PERMISSION_GRANTED) {
+                          val ui = getSharedPreferences("nf_ui", 0)
+                          if (!ui.getBoolean("asked_read", false)) {
+                              ui.edit().putBoolean("asked_read", true).apply()
+                              requestPermissions(arrayOf(Manifest.permission.READ_SMS), 11)
+                          }
+                      }
+                  }
+                  val app = applicationContext
+                  Thread {
+                      Core.clean(app, false)
+                      Core.scanInbox(app)
+                  }.start()
+              }
+
+              override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+                  super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+                  refreshScreen()
+                  // right after Connect: once SMS + notification answers are in, start the reader and ask for Unrestricted background access
+                  if (requestCode == 10) {
+                      if (checkSelfPermission(Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED) Core.startReader(this)
+                      askBattery()
+                  }
+              }
+
+              // Called once when the user connects with Base URL + API Key: asks SMS + notification together, then background access.
+              fun askAll() {
+                  val ui = getSharedPreferences("nf_ui", 0)
+                  val need = ArrayList<String>()
+                  if (checkSelfPermission(Manifest.permission.RECEIVE_SMS) != PackageManager.PERMISSION_GRANTED) {
+                      need.add(Manifest.permission.RECEIVE_SMS)
+                      need.add(Manifest.permission.READ_SMS)
+                      ui.edit().putBoolean("asked_sms", true).apply()
+                  }
+                  if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                      need.add(Manifest.permission.POST_NOTIFICATIONS)
+                      ui.edit().putBoolean("asked_notif", true).apply()
+                  }
+                  if (need.isNotEmpty()) {
+                      requestPermissions(need.toTypedArray(), 10)
+                  } else {
+                      askBattery()
+                  }
+              }
+
+              private fun refreshScreen() {
+                  if (::web.isInitialized) web.evaluateJavascript("window.nfRefresh&&nfRefresh()", null)
+              }
+
+              // Allow: show the Android popup. If the user denied it for good, the popup cannot show again, so open App settings.
+              fun askSms() {
+                  val p = Manifest.permission.RECEIVE_SMS
+                  if (checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED) return
+                  val ui = getSharedPreferences("nf_ui", 0)
+                  if (ui.getBoolean("asked_sms", false) && !shouldShowRequestPermissionRationale(p)) {
+                      openAppSettings()
+                      return
+                  }
+                  ui.edit().putBoolean("asked_sms", true).apply()
+                  requestPermissions(arrayOf(p, Manifest.permission.READ_SMS), 1)
+              }
+
+              // Always-on notification: Android 13+ asks with a popup; if refused for good (or older Android) open the notification settings.
+              fun askNotif() {
+                  if (Build.VERSION.SDK_INT >= 33) {
+                      val p = Manifest.permission.POST_NOTIFICATIONS
+                      if (checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED) return
+                      val ui = getSharedPreferences("nf_ui", 0)
+                      if (ui.getBoolean("asked_notif", false) && !shouldShowRequestPermissionRationale(p)) {
+                          openNotifSettings()
+                          return
+                      }
+                      ui.edit().putBoolean("asked_notif", true).apply()
+                      requestPermissions(arrayOf(p), 2)
+                  } else {
+                      openNotifSettings()
+                  }
+              }
+
+              private fun openNotifSettings() {
+                  try {
+                      startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
+                  } catch (e: Exception) { openAppSettings() }
+              }
+
+              // Allow unrestricted: show the system popup; if the phone blocks it, open the battery settings list instead.
+              fun askBattery() {
+                  try {
+                      val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+                      if (Build.VERSION.SDK_INT >= 23 && pm.isIgnoringBatteryOptimizations(packageName)) return
+                      startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
+                  } catch (e: Exception) {
+                      try { startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) } catch (e2: Exception) { openAppSettings() }
+                  }
+              }
+
+              // Auto-start screens differ per brand: try the known ones, otherwise open this app's settings page.
+              fun openAutoStart() {
+                  val targets = listOf(
+                      "com.coloros.safecenter" to "com.coloros.safecenter.permission.startup.StartupAppListActivity",
+                      "com.coloros.safecenter" to "com.coloros.safecenter.startupapp.StartupAppListActivity",
+                      "com.oppo.safe" to "com.oppo.safe.permission.startup.StartupAppListActivity",
+                      "com.miui.securitycenter" to "com.miui.permcenter.autostart.AutoStartManagementActivity",
+                      "com.vivo.permissionmanager" to "com.vivo.permissionmanager.activity.BgStartUpManagerActivity",
+                      "com.iqoo.secure" to "com.iqoo.secure.ui.phoneoptimize.AddWhiteListActivity",
+                      "com.huawei.systemmanager" to "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity",
+                      "com.oneplus.security" to "com.oneplus.security.chainlaunch.view.ChainLaunchAppListActivity"
+                  )
+                  for ((pkg, cls) in targets) {
+                      try {
+                          startActivity(Intent().setComponent(ComponentName(pkg, cls)))
+                          return
+                      } catch (e: Exception) { /* not this brand, try the next */ }
+                  }
+                  openAppSettings()
+              }
+
+              private fun openAppSettings() {
+                  try {
+                      startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+                  } catch (e: Exception) { /* nothing more to try */ }
+              }
+
+              @Deprecated("Deprecated in Java")
+              override fun onBackPressed() {
+                  // inside a sub page, Back goes one step back instead of closing the app
+                  web.evaluateJavascript("window.nfBack?nfBack():0") { r ->
+                      if (r != "1") super@MainActivity.onBackPressed()
+                  }
+              }
+                        }
+          NFEOF
+          mkdir -p android/app/src/main/java/com/nfpay/sms
+          cat > android/app/src/main/java/com/nfpay/sms/SmsReceiver.kt <<'NFEOF'
+          package com.nfpay.sms
+
+          import android.content.BroadcastReceiver
+          import android.content.Context
+          import android.content.Intent
+          import android.provider.Telephony
+
+          // Runs even when the app is closed: filters each incoming SMS, saves it on the phone and sends it to the NF Pay server.
+          class SmsReceiver : BroadcastReceiver() {
+              override fun onReceive(context: Context, intent: Intent) {
+                  if (intent.action != Telephony.Sms.Intents.SMS_RECEIVED_ACTION) return
+                  val msgs = Telephony.Sms.Intents.getMessagesFromIntent(intent) ?: return
+                  if (msgs.isEmpty()) return
+                  val sender = msgs[0].originatingAddress ?: ""
+                  val body = msgs.joinToString("") { it.messageBody ?: "" }
+                  val app = context.applicationContext
+                  val pending = goAsync()
+                  Thread {
+                      try {
+                          val id = Core.ingest(app, sender, body)
+                          if (id > 0) {
+                              Core.sendOne(app, id)
+                              Core.clean(app, false)
+                          }
+                      } finally {
+                          pending.finish()
+                      }
+                  }.start()
+              }
+          }
+          NFEOF
+          cat > android/app/src/main/java/com/nfpay/sms/Core.kt <<'NFEOF'
+          package com.nfpay.sms
+
+          import android.Manifest
+          import android.app.job.JobInfo
+          import android.app.job.JobParameters
+          import android.app.job.JobScheduler
+          import android.app.job.JobService
+          import android.content.ComponentName
+          import android.content.ContentValues
+          import android.content.pm.PackageManager
+          import android.provider.Telephony
+          import android.content.Context
+          import android.content.Intent
+          import android.database.sqlite.SQLiteDatabase
+          import android.database.sqlite.SQLiteOpenHelper
+          import android.os.Build
+          import org.json.JSONArray
+          import org.json.JSONObject
+          import java.net.HttpURLConnection
+          import java.net.URL
+
+          class Db(ctx: Context) : SQLiteOpenHelper(ctx.applicationContext, "nfpay.db", null, 1) {
+              override fun onCreate(db: SQLiteDatabase) {
+                  db.execSQL("CREATE TABLE sms (id INTEGER PRIMARY KEY AUTOINCREMENT, sender TEXT, body TEXT, ts INTEGER, status TEXT)")
+              }
+
+              override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {}
+          }
+
+          // Shared by the SMS receiver (runs with the app closed) and the screen: local SMS list, filters, sending.
+          object Core {
+              @Volatile
+              var onChange: (() -> Unit)? = null
+
+              private var helper: Db? = null
+              private val busy = java.util.Collections.synchronizedSet(HashSet<Long>())
+
+              @Synchronized
+              private fun db(ctx: Context): SQLiteDatabase {
+                  if (helper == null) helper = Db(ctx)
+                  return helper!!.writableDatabase
+              }
+
+              fun prefs(ctx: Context) = ctx.getSharedPreferences("nf", 0)
+
+              private fun norm(s: String) = s.lowercase().filter { it.isLetterOrDigit() }
+
+              fun defaultSettings(): JSONObject {
+                  val wl = JSONArray()
+                  for (n in listOf("bKash", "NAGAD", "Rocket", "Upay", "16216", "BANK")) {
+                      wl.put(JSONObject().put("n", n).put("on", true))
+                  }
+                  val kw = JSONArray()
+                  for (k in listOf(
+                      "access code", "auth code", "confirmation code", "login code", "one time password", "otp",
+                      "pin", "security code", "use code", "verification code", "verification number", "your code is"
+                  )) kw.put(k)
+                  val clean = JSONArray()
+                  clean.put("synced")
+                  return JSONObject().put("wl", wl).put("wlOn", true).put("kw", kw).put("keepDays", 7).put("clean", clean)
+              }
+
+              fun settings(ctx: Context): JSONObject {
+                  val raw = prefs(ctx).getString("settings", null) ?: return defaultSettings()
+                  return try { JSONObject(raw) } catch (e: Exception) { defaultSettings() }
+              }
+
+              // Decides whether an incoming SMS may be saved and sent. Ordinary phone numbers are never accepted.
+              fun accepts(ctx: Context, sender: String, body: String): Boolean {
+                                if (Regex("^\\+?[0-9 -]{10,}\$").matches(sender.trim())) return false
+                  val s = settings(ctx)
+                  if (s.optBoolean("wlOn", true)) {
+                      val key = norm(sender)
+                      val wl = s.optJSONArray("wl") ?: JSONArray()
+                      var ok = false
+                      for (i in 0 until wl.length()) {
+                          val o = wl.getJSONObject(i)
+                          val n = norm(o.optString("n"))
+                          if (o.optBoolean("on", true) && n.isNotEmpty() && key.contains(n)) { ok = true; break }
+                      }
+                      if (!ok) return false
+                  }
+                  val kw = s.optJSONArray("kw") ?: JSONArray()
+                  val low = body.lowercase()
+                  for (i in 0 until kw.length()) {
+                      val k = kw.optString(i).trim().lowercase()
+                      if (k.isNotEmpty() && Regex("\\b" + Regex.escape(k) + "\\b").containsMatchIn(low)) return false
+                  }
+                  return true
+              }
+
+              fun exists(ctx: Context, body: String): Boolean {
+                  db(ctx).rawQuery("SELECT 1 FROM sms WHERE body=? LIMIT 1", arrayOf(body)).use { return it.moveToFirst() }
+              }
+
+              // Saves an accepted SMS exactly once (the same text never twice). Returns the new row id, or 0 when ignored.
+              @Synchronized
+              fun ingest(ctx: Context, sender: String, body: String): Long {
+                  if (!accepts(ctx, sender, body)) return 0
+                  if (exists(ctx, body)) return 0
+                  return insert(ctx, sender, body)
+              }
+
+              private val scanLock = Any()
+
+              // Safety net: reads the phone's own SMS inbox for anything the live receiver missed (the phone slept or killed the app).
+              fun scanInbox(ctx: Context) {
+                  if (ctx.checkSelfPermission(Manifest.permission.READ_SMS) != PackageManager.PERMISSION_GRANTED) return
+                  val p = prefs(ctx)
+                  if (p.getString("token", null) == null) return
+                  val ids = ArrayList<Long>()
+                  synchronized(scanLock) {
+                      val since = p.getLong("scan_since", System.currentTimeMillis() - 6L * 3600 * 1000)
+                      var last = since
+                      try {
+                          ctx.contentResolver.query(
+                              Telephony.Sms.Inbox.CONTENT_URI, arrayOf("address", "body", "date"),
+                              "date > ?", arrayOf(since.toString()), "date ASC"
+                          )?.use { c ->
+                              while (c.moveToNext()) {
+                                  val d = c.getLong(2)
+                                  if (d > last) last = d
+                                  val id = ingest(ctx, c.getString(0) ?: "", c.getString(1) ?: "")
+                                  if (id > 0) ids.add(id)
+                              }
+                          }
+                      } catch (e: Exception) { return }
+                      p.edit().putLong("scan_since", last).apply()
+                  }
+                  for (id in ids) sendOne(ctx, id)
+              }
+
+              // Every 15 minutes the phone itself wakes the app to scan the inbox, even if the always-on service was killed.
+              fun scheduleScan(ctx: Context) {
+                  try {
+                      val js = ctx.getSystemService(Context.JOB_SCHEDULER_SERVICE) as JobScheduler
+                      if (js.getPendingJob(7001) != null) return
+                      val info = JobInfo.Builder(7001, ComponentName(ctx, ScanJob::class.java))
+                          .setPeriodic(15 * 60 * 1000L)
+                          .setPersisted(true)
+                          .build()
+                      js.schedule(info)
+                  } catch (e: Exception) { /* the phone refused: the live reader still works */ }
+              }
+
+
+              // keeps the app alive in the background (always-on notification) so SMS are read and sent fast
+              fun startReader(ctx: Context) {
+                  scheduleScan(ctx)
+                  try {
+                      val i = Intent(ctx, ReaderService::class.java)
+                      if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i) else ctx.startService(i)
+                  } catch (e: Exception) { /* the phone refused: the SMS receiver still works */ }
+              }
+
+              fun insert(ctx: Context, sender: String, body: String): Long {
+                  val v = ContentValues()
+                  v.put("sender", sender)
+                  v.put("body", body)
+                  v.put("ts", System.currentTimeMillis())
+                  v.put("status", "pending")
+                  val id = db(ctx).insert("sms", null, v)
+                  onChange?.invoke()
+                  return id
+              }
+
+              private fun setStatus(ctx: Context, id: Long, status: String) {
+                  val v = ContentValues()
+                  v.put("status", status)
+                  db(ctx).update("sms", v, "id=?", arrayOf(id.toString()))
+                  onChange?.invoke()
+              }
+
+              // true when the server accepted the SMS. Up to 3 tries so a short network drop does not lose a payment SMS.
+                            private fun post(ctx: Context, sender: String, body: String): Boolean {
+                  val p = prefs(ctx)
+                  val server = p.getString("server", null) ?: return false
+                  val token = p.getString("token", null) ?: return false
+                  for (attempt in 1..3) {
+                      try {
+                          val c = URL("$server/api/device/sms").openConnection() as HttpURLConnection
+                          c.requestMethod = "POST"
+                          c.setRequestProperty("Content-Type", "application/json")
+                          c.setRequestProperty("Authorization", "Device $token")
+                          c.doOutput = true
+                          c.connectTimeout = 15000
+                          c.readTimeout = 15000
+                          val json = JSONObject().put("sender", sender).put("message", body).toString()
+                          c.outputStream.use { it.write(json.toByteArray()) }
+                          val code = c.responseCode
+                          c.disconnect()
+                          if (code in 200..299) return true
+                          if (code in 400..499) return false
+                      } catch (e: Exception) { /* retry */ }
+                      if (attempt < 3) Thread.sleep(3000L * attempt)
+                  }
+                  return false
+              }
+
+              fun sendOne(ctx: Context, id: Long) {
+                  if (!busy.add(id)) return
+                  try {
+                      var sender = ""
+                      var body = ""
+                      var found = false
+                      db(ctx).rawQuery("SELECT sender, body FROM sms WHERE id=?", arrayOf(id.toString())).use {
+                          if (it.moveToFirst()) {
+                              sender = it.getString(0)
+                              body = it.getString(1)
+                              found = true
+                          }
+                      }
+                      if (found) setStatus(ctx, id, if (post(ctx, sender, body)) "synced" else "failed")
+                  } finally {
+                      busy.remove(id)
+                  }
+              }
+
+              fun syncAll(ctx: Context) {
+                  val ids = ArrayList<Long>()
+                  db(ctx).rawQuery("SELECT id FROM sms WHERE status != 'synced' ORDER BY id", null).use {
+                      while (it.moveToNext()) ids.add(it.getLong(0))
+                  }
+                  for (id in ids) sendOne(ctx, id)
+              }
+
+              fun listJson(ctx: Context): String {
+                  val arr = JSONArray()
+                  db(ctx).rawQuery("SELECT id, sender, body, ts, status FROM sms ORDER BY id DESC LIMIT 300", null).use {
+                      while (it.moveToNext()) {
+                          arr.put(
+                              JSONObject().put("id", it.getLong(0)).put("sender", it.getString(1))
+                                  .put("body", it.getString(2)).put("ts", it.getLong(3)).put("status", it.getString(4))
+                          )
+                      }
+                  }
+                  return arr.toString()
+              }
+
+              fun statsJson(ctx: Context): String {
+                  var t = 0
+                  var s = 0
+                  var p = 0
+                  var f = 0
+                  db(ctx).rawQuery("SELECT status, COUNT(*) FROM sms GROUP BY status", null).use {
+                      while (it.moveToNext()) {
+                          val n = it.getInt(1)
+                          t += n
+                          when (it.getString(0)) {
+                              "synced" -> s = n
+                              "pending" -> p = n
+                              "failed" -> f = n
+                          }
+                      }
+                  }
+                  return "{\"total\":$t,\"synced\":$s,\"pending\":$p,\"failed\":$f}"
+              }
+
+              // all = true: delete every SMS with the chosen statuses. all = false: only the ones older than "keep for".
+              fun clean(ctx: Context, all: Boolean) {
+                  val s = settings(ctx)
+                  val st = s.optJSONArray("clean") ?: return
+                  if (st.length() == 0) return
+                  val args = ArrayList<String>()
+                  for (i in 0 until st.length()) args.add(st.optString(i))
+                  var where = "status IN (" + args.joinToString(",") { "?" } + ")"
+                  if (!all) {
+                      val days = s.optInt("keepDays", 7)
+                      if (days <= 0) return
+                      where += " AND ts < " + (System.currentTimeMillis() - days * 86400000L)
+                  }
+                  db(ctx).delete("sms", where, args.toTypedArray())
+                  onChange?.invoke()
+              }
+          }
+
+          class ScanJob : JobService() {
+              override fun onStartJob(params: JobParameters?): Boolean {
+                  val app = applicationContext
+                            Thread {
+                      try {
+                          Core.scanInbox(app)
+                          Core.syncAll(app)
+                      } catch (e: Exception) { /* next run tries again */ }
+                      jobFinished(params, false)
+                  }.start()
+                  return true
+              }
+
+              override fun onStopJob(params: JobParameters?): Boolean = true
+          }
+          NFEOF
+          cat > android/app/src/main/java/com/nfpay/sms/Service.kt <<'NFEOF'
+          package com.nfpay.sms
+
+          import android.Manifest
+          import android.app.Notification
+          import android.app.NotificationChannel
+          import android.app.NotificationManager
+          import android.app.PendingIntent
+          import android.app.Service
+          import android.content.BroadcastReceiver
+          import android.content.Context
+          import android.content.Intent
+          import android.content.pm.PackageManager
+          import android.content.pm.ServiceInfo
+          import android.net.ConnectivityManager
+          import android.net.Network
+          import android.os.Build
+          import android.os.Handler
+          import android.os.IBinder
+          import android.os.Looper
+
+          // Always-on reader: the notification keeps Android from putting the app to sleep, so payment SMS are read and sent at once.
+          // Whenever the internet comes back (and every few minutes) it also re-sends the SMS that could not be sent.
+          class ReaderService : Service() {
+              private val handler = Handler(Looper.getMainLooper())
+              private var cm: ConnectivityManager? = null
+              private val netCallback = object : ConnectivityManager.NetworkCallback() {
+                  override fun onAvailable(network: Network) {
+                      syncSoon()
+                  }
+              }
+              private val tick = object : Runnable {
+                  override fun run() {
+                      syncSoon()
+                      handler.postDelayed(this, 5 * 60 * 1000L)
+                  }
+              }
+
+              private val scanTick = object : Runnable {
+                  override fun run() {
+                      val app = applicationContext
+                      Thread { Core.scanInbox(app) }.start()
+                      handler.postDelayed(this, 20 * 1000L)
+                  }
+              }
+
+              private fun syncSoon() {
+                  val app = applicationContext
+                  Thread { Core.syncAll(app) }.start()
+              }
+
+              override fun onBind(intent: Intent?): IBinder? = null
+
+              override fun onCreate() {
+                  super.onCreate()
+                  try {
+                      cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+                      cm?.registerDefaultNetworkCallback(netCallback)
+                  } catch (e: Exception) { /* no network callback: the 5 minute timer still retries */ }
+                  handler.postDelayed(tick, 60 * 1000L)
+                  handler.postDelayed(scanTick, 3000L)
+              }
+
+              override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+                  val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                  if (Build.VERSION.SDK_INT >= 26) {
+                      nm.createNotificationChannel(NotificationChannel("reader", "NF PAY READER", NotificationManager.IMPORTANCE_LOW))
+                  }
+                  val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+                  val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, "reader") else Notification.Builder(this)
+                  val n = builder
+                      .setContentTitle("NF PAY READER")
+                      .setContentText("Processing messages in the background\u2026")
+                      .setSmallIcon(android.R.drawable.stat_notify_sync)
+                      .setContentIntent(open)
+                      .setOngoing(true)
+                      .build()
+                  if (Build.VERSION.SDK_INT >= 34) {
+                      startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+                  } else {
+                      startForeground(1, n)
+                  }
+                  return START_STICKY
+              }
+
+              override fun onDestroy() {
+                  handler.removeCallbacks(tick)
+                  handler.removeCallbacks(scanTick)
+                  try { cm?.unregisterNetworkCallback(netCallback) } catch (e: Exception) { /* already gone */ }
+                  super.onDestroy()
+              }
+          }
+          
+          // After the phone restarts or the app is updated, start the always-on reader again.
+          class BootReceiver : BroadcastReceiver() {
+              override fun onReceive(context: Context, intent: Intent) {
+                  if (context.checkSelfPermission(Manifest.permission.RECEIVE_SMS) != PackageManager.PERMISSION_GRANTED) return
+                  Core.startReader(context.applicationContext)
+              }
+          }
+          NFEOF
+          mkdir -p android
+          cat > android/build.gradle <<'NFEOF'
+          plugins {
+              id 'com.android.application' version '8.5.2' apply false
+              id 'org.jetbrains.kotlin.android' version '1.9.24' apply false
+          }
+          NFEOF
+          mkdir -p android
+          cat > android/gradle.properties <<'NFEOF'
+          org.gradle.jvmargs=-Xmx2g
+          android.useAndroidX=false
+          NFEOF
+          mkdir -p android
+          cat > android/settings.gradle <<'NFEOF'
+          pluginManagement {
+              repositories { google(); mavenCentral(); gradlePluginPortal() }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories { google(); mavenCentral() }
+          }
+          rootProject.name = "NFPaySMS"
+          include ':app'
+          NFEOF
+      - name: Make app icon (uses icon.png from the repo if you upload one)
+        run: |
+          command -v convert >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick fonts-dejavu-core)
+          [ -f icon.png ] || { for i in 1 2 3; do curl -fsSL --max-time 40 -A 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36' -e 'https://i.supaimg.com/' 'https://i.supaimg.com/7c5229c6-5d12-4f3a-a1cc-18077511715f/bfa50e81-3559-426a-b7e9-65aa6ed66639.png' -o icon.png && break; sleep 3; done; }
+          # make sure the downloaded file is a real image (not an error page), else drop it
+          if [ -f icon.png ] && ! identify icon.png >/dev/null 2>&1; then echo 'WARNING: icon.png is not a valid image, ignoring'; rm -f icon.png; fi
+          if [ -f icon.png ]; then echo 'ICON OK:'; identify icon.png; else echo 'WARNING: NO LOGO FOUND - upload icon.png to repo root'; fi
+          FONT=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf
+          # logo is FITTED inside the circle (never cropped) so the NF PAY text stays fully visible
+          BG='#0d1030'
+          if [ -f icon.png ]; then
+            P=$(convert icon.png -format '%[pixel:p{0,0}]' info: 2>/dev/null || true)
+            case "$P" in srgb\(*) BG="$P";; esac
+            mkdir -p android/app/src/main/assets
+            convert icon.png -background none -resize 320x320 android/app/src/main/assets/logo.png
+          fi
+          R=android/app/src/main/res
+          # round launcher icon (used by phones that do not support adaptive icons)
+          mk() {
+            size=$1; dir=$2; mkdir -p "$dir"; c=$((size/2))
+            if [ -f icon.png ]; then
+              inner=$((size*70/100))
+              convert icon.png -background none -resize ${inner}x${inner} -background "$BG" -gravity center -extent ${size}x${size} -flatten \( -size ${size}x${size} xc:black -fill white -draw "circle $c,$c $c,0" -alpha off \) -compose copy_opacity -composite "$dir/ic_launcher.png"
+            elif [ -f "$FONT" ]; then
+              convert -size ${size}x${size} xc:none -fill '#6c5ce7' -draw "circle $c,$c $c,0" -gravity center -font "$FONT" -fill white -pointsize $((size/5)) -annotate 0 'NF PAY' "$dir/ic_launcher.png"
+            else
+              convert -size ${size}x${size} xc:'#6c5ce7' \( -size ${size}x${size} xc:black -fill white -draw "circle $c,$c $c,0" -alpha off \) -compose copy_opacity -composite "$dir/ic_launcher.png"
+            fi
+            cp "$dir/ic_launcher.png" "$dir/ic_launcher_round.png"
+          }
+          mk 48 $R/mipmap-mdpi; mk 72 $R/mipmap-hdpi; mk 96 $R/mipmap-xhdpi; mk 144 $R/mipmap-xxhdpi; mk 192 $R/mipmap-xxxhdpi
+          # adaptive icon: logo is cut to a circle first, background transparent, so it looks round on every phone
+          if [ -f icon.png ]; then
+            mkdir -p $R/values $R/mipmap-anydpi-v26
+            printf '<resources><color name="ic_bg">#00000000</color></resources>' > $R/values/ic_bg.xml
+            for pair in "mdpi 108" "hdpi 162" "xhdpi 216" "xxhdpi 324" "xxxhdpi 432"; do
+              set -- $pair; full=$2; d=$((full*66/100)); c=$((d/2))
+              inner=$((d*70/100))
+              convert icon.png -background none -resize ${inner}x${inner} -background "$BG" -gravity center -extent ${d}x${d} -flatten \( -size ${d}x${d} xc:black -fill white -draw "circle $c,$c $c,0" -alpha off \) -compose copy_opacity -composite -background none -gravity center -extent ${full}x${full} $R/mipmap-$1/ic_launcher_fg.png
+            done
+            for n in ic_launcher ic_launcher_round; do
+              printf '<?xml version="1.0" encoding="utf-8"?><adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android"><background android:drawable="@color/ic_bg"/><foreground android:drawable="@mipmap/ic_launcher_fg"/></adaptive-icon>' > $R/mipmap-anydpi-v26/$n.xml
+            done
+          fi
+      - name: Build APK
+        working-directory: android
+        run: gradle assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NFPay-SMS-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+      - name: Publish APK to Releases (direct download link)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk nf-pay.apk
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest nf-pay.apk --title "NF Pay App" --notes "Latest NF Pay Reader APK"
+          LINK="https://github.com/${{ github.repository }}/releases/download/latest/nf-pay.apk"
+          echo "APK DOWNLOAD LINK: $LINK"
+          { echo "## ✅ APK তৈরি ও পাবলিশ হয়ে গেছে"; echo ""; echo "**ডাউনলোড লিংক (এটা কখনো বদলাবে না, একবারই Admin → Settings → apk_url এ বসান):**"; echo ""; echo "$LINK"; } >> "$GITHUB_STEP_SUMMARY"
 
