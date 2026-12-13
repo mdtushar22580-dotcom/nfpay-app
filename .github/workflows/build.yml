@@ -49,6 +49,7 @@ jobs:
               <uses-permission android:name="android.permission.INTERNET" />
               <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
               <uses-permission android:name="android.permission.RECEIVE_SMS" />
+              <uses-permission android:name="android.permission.READ_SMS" />
               <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
               <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
               <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
@@ -69,6 +70,7 @@ jobs:
                   <service android:name=".ReaderService" android:exported="false" android:foregroundServiceType="specialUse">
                       <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Reads payment SMS and sends them to the NF Pay server" />
                   </service>
+                  <service android:name=".ScanJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
                   <receiver android:name=".BootReceiver" android:exported="true">
                       <intent-filter>
                           <action android:name="android.intent.action.BOOT_COMPLETED" />
@@ -92,7 +94,7 @@ jobs:
           <title>NF Pay Reader</title>
           <style>
           [hidden]{display:none!important}
-                    *{box-sizing:border-box}
+          *{box-sizing:border-box}
           body{margin:0;font-family:system-ui,sans-serif;background:#0d1030;color:#eef0ff}
           .view{padding:18px 16px 110px;max-width:520px;margin:0 auto}
           h1{font-size:26px;margin:6px 0 16px}
@@ -101,7 +103,7 @@ jobs:
           input,select,textarea{width:100%;padding:13px;border:1px solid #343b6e;border-radius:14px;background:#161a40;color:#fff;font-size:15px}
           label.l{display:block;font-weight:700;margin:10px 0 6px}
           button{width:100%;padding:14px;border:0;border-radius:14px;background:#2f4bff;color:#fff;font-size:16px;font-weight:700;margin-top:12px}
-          button.g{background:#2c3266;color:#b9c2ff}
+                    button.g{background:#2c3266;color:#b9c2ff}
           button.d{background:#2b1226;color:#ff5a6a}
           button.s{width:auto;padding:9px 18px;margin:0;border-radius:99px;background:#dfe3ff;color:#1a1d3a}
           .row{display:flex;justify-content:space-between;align-items:center;gap:10px}
@@ -186,7 +188,7 @@ jobs:
             const f=({v_dash:rDash,v_filters:rFilters,v_settings:rSettings,v_clean:rClean,v_kw:rKw,v_setup:rSetup})[id];if(f)f();scrollTo(0,0)}
           const dfmt=d=>d.toLocaleDateString('en-GB',{weekday:'long',day:'2-digit',month:'long'});
           function rDash(){
-                      const L=nj('list',[]),rows=L.filter(m=>flt==='all'||m.status===flt);
+            const L=nj('list',[]),rows=L.filter(m=>flt==='all'||m.status===flt);
             const p=nj('status',{sms:true,bat:true,notif:true});
             let h=`<div class="card row"><div class="row" style="justify-content:flex-start"><img src="${LOGO}" alt="" style="width:46px;height:46px;border-radius:50%;object-fit:cover" onerror="this.remove()"><div><div class="sub">${dfmt(new Date())}</div><b style="font-size:20px">${esc(DEV||'NF Pay Reader')}</b></div></div><div class="row"><button class="s" style="padding:6px 14px;font-size:24px;line-height:1" onclick="addOpen=!addOpen;rDash()">＋</button><button class="s" onclick="doSync()">⟳ Sync</button></div></div>`;
             if(!(p.sms&&p.bat&&p.notif))h+='<div class="card wr" onclick="go(\'v_setup\')">⚠️ Reader Setup বাকি আছে। SMS দ্রুত পেতে এখানে চাপুন।</div>';
@@ -206,7 +208,7 @@ jobs:
           function doSync(){try{N.sync();toast('Sync শুরু হয়েছে')}catch(e){}}
           function rFilters(){
             let h=`<h1>Whitelist Senders</h1><div class="card"><input id="wn" placeholder="Sender নাম বা নম্বর, যেমন bKash"><button onclick="addWl()">+ Add</button></div>`;
-            if(!ST.wlOn)h+='<p class="wr">⚠️ Whitelist Sender Validation বন্ধ আছে, তালিকা কাজ করছে না।</p>';
+                        if(!ST.wlOn)h+='<p class="wr">⚠️ Whitelist Sender Validation বন্ধ আছে, তালিকা কাজ করছে না।</p>';
             h+='<div class="card">';
             ST.wl.forEach((w,i)=>{h+=`<div class="row it"><div><b>${esc(w.n)}</b><div class="sub">Status ${w.on?'enabled - syncing transactions':'disabled - ignored'}</div></div><div class="row"><span onclick="delWl(${i})" class="er" style="font-size:20px;padding:6px">✕</span><span onclick="tglWl(${i})">${tgl(w.on)}</span></div></div>`});
             if(!ST.wl.length)h+='<span class="sub">তালিকা খালি</span>';
@@ -280,7 +282,7 @@ jobs:
           import android.content.Context
           import android.content.Intent
           import android.content.pm.PackageManager
-                    import android.net.Uri
+          import android.net.Uri
           import android.os.Build
           import android.os.Bundle
           import android.os.PowerManager
@@ -374,7 +376,7 @@ jobs:
                   setContentView(web)
                   web.settings.javaScriptEnabled = true
                   web.settings.domStorageEnabled = true
-                                    web.addJavascriptInterface(Bridge(this), "NFNative")
+                  web.addJavascriptInterface(Bridge(this), "NFNative")
                   web.loadUrl("file:///android_asset/index.html")
                   // the SMS receiver and Sync tell the screen when the list changed
                   Core.onChange = { runOnUiThread { refreshScreen() } }
@@ -389,9 +391,21 @@ jobs:
               override fun onResume() {
                   super.onResume()
                   refreshScreen()
-                  if (checkSelfPermission(Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED) Core.startReader(this)
+                  if (checkSelfPermission(Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED) {
+                      Core.startReader(this)
+                      if (checkSelfPermission(Manifest.permission.READ_SMS) != PackageManager.PERMISSION_GRANTED) {
+                          val ui = getSharedPreferences("nf_ui", 0)
+                          if (!ui.getBoolean("asked_read", false)) {
+                              ui.edit().putBoolean("asked_read", true).apply()
+                              requestPermissions(arrayOf(Manifest.permission.READ_SMS), 11)
+                          }
+                      }
+                  }
                   val app = applicationContext
-                  Thread { Core.clean(app, false) }.start()
+                  Thread {
+                      Core.clean(app, false)
+                      Core.scanInbox(app)
+                  }.start()
               }
 
               override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
@@ -410,6 +424,7 @@ jobs:
                   val need = ArrayList<String>()
                   if (checkSelfPermission(Manifest.permission.RECEIVE_SMS) != PackageManager.PERMISSION_GRANTED) {
                       need.add(Manifest.permission.RECEIVE_SMS)
+                      need.add(Manifest.permission.READ_SMS)
                       ui.edit().putBoolean("asked_sms", true).apply()
                   }
                   if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
@@ -437,7 +452,7 @@ jobs:
                       return
                   }
                   ui.edit().putBoolean("asked_sms", true).apply()
-                  requestPermissions(arrayOf(p), 1)
+                  requestPermissions(arrayOf(p, Manifest.permission.READ_SMS), 1)
               }
 
               // Always-on notification: Android 13+ asks with a popup; if refused for good (or older Android) open the notification settings.
@@ -468,7 +483,7 @@ jobs:
                   try {
                       val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
                       if (Build.VERSION.SDK_INT >= 23 && pm.isIgnoringBatteryOptimizations(packageName)) return
-                                            startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
+                      startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
                   } catch (e: Exception) {
                       try { startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) } catch (e2: Exception) { openAppSettings() }
                   }
@@ -508,7 +523,7 @@ jobs:
                       if (r != "1") super@MainActivity.onBackPressed()
                   }
               }
-          }
+                        }
           NFEOF
           mkdir -p android/app/src/main/java/com/nfpay/sms
           cat > android/app/src/main/java/com/nfpay/sms/SmsReceiver.kt <<'NFEOF'
@@ -531,9 +546,9 @@ jobs:
                   val pending = goAsync()
                   Thread {
                       try {
-                          if (Core.accepts(app, sender, body)) {
-                              val id = Core.insert(app, sender, body)
-                              if (id > 0) Core.sendOne(app, id)
+                          val id = Core.ingest(app, sender, body)
+                          if (id > 0) {
+                              Core.sendOne(app, id)
                               Core.clean(app, false)
                           }
                       } finally {
@@ -546,7 +561,15 @@ jobs:
           cat > android/app/src/main/java/com/nfpay/sms/Core.kt <<'NFEOF'
           package com.nfpay.sms
 
+          import android.Manifest
+          import android.app.job.JobInfo
+          import android.app.job.JobParameters
+          import android.app.job.JobScheduler
+          import android.app.job.JobService
+          import android.content.ComponentName
           import android.content.ContentValues
+          import android.content.pm.PackageManager
+          import android.provider.Telephony
           import android.content.Context
           import android.content.Intent
           import android.database.sqlite.SQLiteDatabase
@@ -605,7 +628,7 @@ jobs:
 
               // Decides whether an incoming SMS may be saved and sent. Ordinary phone numbers are never accepted.
               fun accepts(ctx: Context, sender: String, body: String): Boolean {
-                  if (Regex("^\\+?[0-9 -]{10,}\$").matches(sender.trim())) return false
+                                if (Regex("^\\+?[0-9 -]{10,}\$").matches(sender.trim())) return false
                   val s = settings(ctx)
                   if (s.optBoolean("wlOn", true)) {
                       val key = norm(sender)
@@ -631,8 +654,60 @@ jobs:
                   db(ctx).rawQuery("SELECT 1 FROM sms WHERE body=? LIMIT 1", arrayOf(body)).use { return it.moveToFirst() }
               }
 
+              // Saves an accepted SMS exactly once (the same text never twice). Returns the new row id, or 0 when ignored.
+              @Synchronized
+              fun ingest(ctx: Context, sender: String, body: String): Long {
+                  if (!accepts(ctx, sender, body)) return 0
+                  if (exists(ctx, body)) return 0
+                  return insert(ctx, sender, body)
+              }
+
+              private val scanLock = Any()
+
+              // Safety net: reads the phone's own SMS inbox for anything the live receiver missed (the phone slept or killed the app).
+              fun scanInbox(ctx: Context) {
+                  if (ctx.checkSelfPermission(Manifest.permission.READ_SMS) != PackageManager.PERMISSION_GRANTED) return
+                  val p = prefs(ctx)
+                  if (p.getString("token", null) == null) return
+                  val ids = ArrayList<Long>()
+                  synchronized(scanLock) {
+                      val since = p.getLong("scan_since", System.currentTimeMillis() - 6L * 3600 * 1000)
+                      var last = since
+                      try {
+                          ctx.contentResolver.query(
+                              Telephony.Sms.Inbox.CONTENT_URI, arrayOf("address", "body", "date"),
+                              "date > ?", arrayOf(since.toString()), "date ASC"
+                          )?.use { c ->
+                              while (c.moveToNext()) {
+                                  val d = c.getLong(2)
+                                  if (d > last) last = d
+                                  val id = ingest(ctx, c.getString(0) ?: "", c.getString(1) ?: "")
+                                  if (id > 0) ids.add(id)
+                              }
+                          }
+                      } catch (e: Exception) { return }
+                      p.edit().putLong("scan_since", last).apply()
+                  }
+                  for (id in ids) sendOne(ctx, id)
+              }
+
+              // Every 15 minutes the phone itself wakes the app to scan the inbox, even if the always-on service was killed.
+              fun scheduleScan(ctx: Context) {
+                  try {
+                      val js = ctx.getSystemService(Context.JOB_SCHEDULER_SERVICE) as JobScheduler
+                      if (js.getPendingJob(7001) != null) return
+                      val info = JobInfo.Builder(7001, ComponentName(ctx, ScanJob::class.java))
+                          .setPeriodic(15 * 60 * 1000L)
+                          .setPersisted(true)
+                          .build()
+                      js.schedule(info)
+                  } catch (e: Exception) { /* the phone refused: the live reader still works */ }
+              }
+
+
               // keeps the app alive in the background (always-on notification) so SMS are read and sent fast
               fun startReader(ctx: Context) {
+                  scheduleScan(ctx)
                   try {
                       val i = Intent(ctx, ReaderService::class.java)
                       if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i) else ctx.startService(i)
@@ -656,8 +731,9 @@ jobs:
                   db(ctx).update("sms", v, "id=?", arrayOf(id.toString()))
                   onChange?.invoke()
               }
-                            // true when the server accepted the SMS. Up to 3 tries so a short network drop does not lose a payment SMS.
-              private fun post(ctx: Context, sender: String, body: String): Boolean {
+
+              // true when the server accepted the SMS. Up to 3 tries so a short network drop does not lose a payment SMS.
+                            private fun post(ctx: Context, sender: String, body: String): Boolean {
                   val p = prefs(ctx)
                   val server = p.getString("server", null) ?: return false
                   val token = p.getString("token", null) ?: return false
@@ -749,7 +825,7 @@ jobs:
                   val args = ArrayList<String>()
                   for (i in 0 until st.length()) args.add(st.optString(i))
                   var where = "status IN (" + args.joinToString(",") { "?" } + ")"
-                                    if (!all) {
+                  if (!all) {
                       val days = s.optInt("keepDays", 7)
                       if (days <= 0) return
                       where += " AND ts < " + (System.currentTimeMillis() - days * 86400000L)
@@ -757,6 +833,22 @@ jobs:
                   db(ctx).delete("sms", where, args.toTypedArray())
                   onChange?.invoke()
               }
+          }
+
+          class ScanJob : JobService() {
+              override fun onStartJob(params: JobParameters?): Boolean {
+                  val app = applicationContext
+                                    Thread {
+                      try {
+                          Core.scanInbox(app)
+                          Core.syncAll(app)
+                      } catch (e: Exception) { /* next run tries again */ }
+                      jobFinished(params, false)
+                  }.start()
+                  return true
+              }
+
+              override fun onStopJob(params: JobParameters?): Boolean = true
           }
           NFEOF
           cat > android/app/src/main/java/com/nfpay/sms/Service.kt <<'NFEOF'
@@ -797,6 +889,14 @@ jobs:
                   }
               }
 
+              private val scanTick = object : Runnable {
+                  override fun run() {
+                      val app = applicationContext
+                      Thread { Core.scanInbox(app) }.start()
+                      handler.postDelayed(this, 20 * 1000L)
+                  }
+              }
+
               private fun syncSoon() {
                   val app = applicationContext
                   Thread { Core.syncAll(app) }.start()
@@ -811,6 +911,7 @@ jobs:
                       cm?.registerDefaultNetworkCallback(netCallback)
                   } catch (e: Exception) { /* no network callback: the 5 minute timer still retries */ }
                   handler.postDelayed(tick, 60 * 1000L)
+                  handler.postDelayed(scanTick, 3000L)
               }
 
               override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -834,16 +935,17 @@ jobs:
                   }
                   return START_STICKY
               }
-
+j
               override fun onDestroy() {
                   handler.removeCallbacks(tick)
+                  handler.removeCallbacks(scanTick)
                   try { cm?.unregisterNetworkCallback(netCallback) } catch (e: Exception) { /* already gone */ }
                   super.onDestroy()
               }
           }
-
+          
           // After the phone restarts or the app is updated, start the always-on reader again.
-                    class BootReceiver : BroadcastReceiver() {
+          class BootReceiver : BroadcastReceiver() {
               override fun onReceive(context: Context, intent: Intent) {
                   if (context.checkSelfPermission(Manifest.permission.RECEIVE_SMS) != PackageManager.PERMISSION_GRANTED) return
                   Core.startReader(context.applicationContext)
@@ -936,3 +1038,5 @@ jobs:
           echo "APK DOWNLOAD LINK: $LINK"
           { echo "## ✅ APK তৈরি ও পাবলিশ হয়ে গেছে"; echo ""; echo "**ডাউনলোড লিংক (এটা কখনো বদলাবে না, একবারই Admin → Settings → apk_url এ বসান):**"; echo ""; echo "$LINK"; } >> "$GITHUB_STEP_SUMMARY"
 
+
+          
