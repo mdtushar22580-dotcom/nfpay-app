@@ -103,7 +103,7 @@ jobs:
           input,select,textarea{width:100%;padding:13px;border:1px solid #343b6e;border-radius:14px;background:#161a40;color:#fff;font-size:15px}
           label.l{display:block;font-weight:700;margin:10px 0 6px}
           button{width:100%;padding:14px;border:0;border-radius:14px;background:#2f4bff;color:#fff;font-size:16px;font-weight:700;margin-top:12px}
-                    button.g{background:#2c3266;color:#b9c2ff}
+          button.g{background:#2c3266;color:#b9c2ff}
           button.d{background:#2b1226;color:#ff5a6a}
           button.s{width:auto;padding:9px 18px;margin:0;border-radius:99px;background:#dfe3ff;color:#1a1d3a}
           .row{display:flex;justify-content:space-between;align-items:center;gap:10px}
@@ -116,7 +116,7 @@ jobs:
           .tabs .a{color:#fff;border-bottom:3px solid #fff}
           .day{font-weight:700;margin:18px 4px 8px;color:#cfd4ff}
           .m{background:#212649;border-radius:18px;padding:14px;margin-bottom:10px}
-          .m b{font-size:18px}
+                    .m b{font-size:18px}
           .m p{margin:8px 0;color:#b9c2ff;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
           .tag{font-size:13px;padding:5px 10px;border-radius:8px;background:#1d3a2d;color:#3ecf7a}
           .tag.pending{background:#3d3418;color:#f0b429}.tag.failed{background:#3d1a22;color:#ff5a6a}
@@ -189,7 +189,7 @@ jobs:
           const dfmt=d=>d.toLocaleDateString('en-GB',{weekday:'long',day:'2-digit',month:'long'});
           function rDash(){
             const L=nj('list',[]),rows=L.filter(m=>flt==='all'||m.status===flt);
-            const p=nj('status',{sms:true,bat:true,notif:true});
+                        const p=nj('status',{sms:true,bat:true,notif:true});
             let h=`<div class="card row"><div class="row" style="justify-content:flex-start"><img src="${LOGO}" alt="" style="width:46px;height:46px;border-radius:50%;object-fit:cover" onerror="this.remove()"><div><div class="sub">${dfmt(new Date())}</div><b style="font-size:20px">${esc(DEV||'NF Pay Reader')}</b></div></div><div class="row"><button class="s" style="padding:6px 14px;font-size:24px;line-height:1" onclick="addOpen=!addOpen;rDash()">＋</button><button class="s" onclick="doSync()">⟳ Sync</button></div></div>`;
             if(!(p.sms&&p.bat&&p.notif))h+='<div class="card wr" onclick="go(\'v_setup\')">⚠️ Reader Setup বাকি আছে। SMS দ্রুত পেতে এখানে চাপুন।</div>';
             if(addOpen)h+=`<div class="card"><b>SMS যোগ করুন</b><div class="sub">নেটওয়ার্ক না থাকায় যে SMS যায়নি, সেটা কপি করে দিন</div><select id="ag" onchange="addGw=this.value" style="margin-top:8px">${[['bKash','bKash'],['NAGAD','Nagad'],['Upay','Upay'],['16216','Rocket']].map(([v,n])=>`<option value="${v}" ${addGw===v?'selected':''}>${n}</option>`).join('')}</select><textarea id="at" rows="4" placeholder="পুরো SMS পেস্ট করুন" oninput="addTxt=this.value" style="margin-top:8px">${esc(addTxt)}</textarea><button onclick="addSms()">Add &amp; Sync</button></div>`;
@@ -208,7 +208,7 @@ jobs:
           function doSync(){try{N.sync();toast('Sync শুরু হয়েছে')}catch(e){}}
           function rFilters(){
             let h=`<h1>Whitelist Senders</h1><div class="card"><input id="wn" placeholder="Sender নাম বা নম্বর, যেমন bKash"><button onclick="addWl()">+ Add</button></div>`;
-                        if(!ST.wlOn)h+='<p class="wr">⚠️ Whitelist Sender Validation বন্ধ আছে, তালিকা কাজ করছে না।</p>';
+            if(!ST.wlOn)h+='<p class="wr">⚠️ Whitelist Sender Validation বন্ধ আছে, তালিকা কাজ করছে না।</p>';
             h+='<div class="card">';
             ST.wl.forEach((w,i)=>{h+=`<div class="row it"><div><b>${esc(w.n)}</b><div class="sub">Status ${w.on?'enabled - syncing transactions':'disabled - ignored'}</div></div><div class="row"><span onclick="delWl(${i})" class="er" style="font-size:20px;padding:6px">✕</span><span onclick="tglWl(${i})">${tgl(w.on)}</span></div></div>`});
             if(!ST.wl.length)h+='<span class="sub">তালিকা খালি</span>';
@@ -236,7 +236,7 @@ jobs:
             const o=[[1,'1 day'],[3,'3 days'],[7,'7 days'],[30,'30 days'],[0,'Forever']];
             $('v_clean').innerHTML=`<h1>SMS Cleaning Setting</h1><h3>Keep local messages for</h3>
             <select onchange="ST.keepDays=+this.value;save()">${o.map(([v,n])=>`<option value="${v}" ${ST.keepDays===v?'selected':''}>${n}</option>`).join('')}</select>
-            <h3>Clean only SMS with status</h3><div class="card">${['pending','synced','failed'].map(k=>`<div class="row it" onclick="tc('${k}')"><b>${k.toUpperCase()}</b>${tgl(ST.clean.includes(k))}</div>`).join('')}</div>
+                        <h3>Clean only SMS with status</h3><div class="card">${['pending','synced','failed'].map(k=>`<div class="row it" onclick="tc('${k}')"><b>${k.toUpperCase()}</b>${tgl(ST.clean.includes(k))}</div>`).join('')}</div>
             <p class="sub">PENDING বা FAILED মুছলে সেগুলো আর সার্ভারে যাবে না।</p>
             <button class="d" id="cb" onclick="cleanAll()">Clean all message</button>`}
           function tc(k){ST.clean=ST.clean.includes(k)?ST.clean.filter(x=>x!==k):[...ST.clean,k];save();rClean()}
@@ -309,7 +309,7 @@ jobs:
                   val sms = act.checkSelfPermission(Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED
                   val pm = act.getSystemService(Context.POWER_SERVICE) as PowerManager
                   val bat = Build.VERSION.SDK_INT < 23 || pm.isIgnoringBatteryOptimizations(act.packageName)
-                  val notif = Build.VERSION.SDK_INT < 33 || act.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+                                    val notif = Build.VERSION.SDK_INT < 33 || act.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
                   return "{\"sms\":$sms,\"bat\":$bat,\"notif\":$notif}"
               }
 
@@ -447,7 +447,7 @@ jobs:
                   val p = Manifest.permission.RECEIVE_SMS
                   if (checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED) return
                   val ui = getSharedPreferences("nf_ui", 0)
-                  if (ui.getBoolean("asked_sms", false) && !shouldShowRequestPermissionRationale(p)) {
+                                    if (ui.getBoolean("asked_sms", false) && !shouldShowRequestPermissionRationale(p)) {
                       openAppSettings()
                       return
                   }
@@ -523,7 +523,7 @@ jobs:
                       if (r != "1") super@MainActivity.onBackPressed()
                   }
               }
-                        }
+          }
           NFEOF
           mkdir -p android/app/src/main/java/com/nfpay/sms
           cat > android/app/src/main/java/com/nfpay/sms/SmsReceiver.kt <<'NFEOF'
@@ -569,7 +569,7 @@ jobs:
           import android.content.ComponentName
           import android.content.ContentValues
           import android.content.pm.PackageManager
-          import android.provider.Telephony
+                    import android.provider.Telephony
           import android.content.Context
           import android.content.Intent
           import android.database.sqlite.SQLiteDatabase
@@ -628,7 +628,7 @@ jobs:
 
               // Decides whether an incoming SMS may be saved and sent. Ordinary phone numbers are never accepted.
               fun accepts(ctx: Context, sender: String, body: String): Boolean {
-                                if (Regex("^\\+?[0-9 -]{10,}\$").matches(sender.trim())) return false
+                  if (Regex("^\\+?[0-9 -]{10,}\$").matches(sender.trim())) return false
                   val s = settings(ctx)
                   if (s.optBoolean("wlOn", true)) {
                       val key = norm(sender)
@@ -695,7 +695,7 @@ jobs:
               fun scheduleScan(ctx: Context) {
                   try {
                       val js = ctx.getSystemService(Context.JOB_SCHEDULER_SERVICE) as JobScheduler
-                      if (js.getPendingJob(7001) != null) return
+                                            if (js.getPendingJob(7001) != null) return
                       val info = JobInfo.Builder(7001, ComponentName(ctx, ScanJob::class.java))
                           .setPeriodic(15 * 60 * 1000L)
                           .setPersisted(true)
@@ -733,7 +733,7 @@ jobs:
               }
 
               // true when the server accepted the SMS. Up to 3 tries so a short network drop does not lose a payment SMS.
-                            private fun post(ctx: Context, sender: String, body: String): Boolean {
+              private fun post(ctx: Context, sender: String, body: String): Boolean {
                   val p = prefs(ctx)
                   val server = p.getString("server", null) ?: return false
                   val token = p.getString("token", null) ?: return false
@@ -828,7 +828,7 @@ jobs:
                   if (!all) {
                       val days = s.optInt("keepDays", 7)
                       if (days <= 0) return
-                      where += " AND ts < " + (System.currentTimeMillis() - days * 86400000L)
+                                            where += " AND ts < " + (System.currentTimeMillis() - days * 86400000L)
                   }
                   db(ctx).delete("sms", where, args.toTypedArray())
                   onChange?.invoke()
@@ -838,7 +838,7 @@ jobs:
           class ScanJob : JobService() {
               override fun onStartJob(params: JobParameters?): Boolean {
                   val app = applicationContext
-                                    Thread {
+                  Thread {
                       try {
                           Core.scanInbox(app)
                           Core.syncAll(app)
@@ -943,7 +943,7 @@ jobs:
                   super.onDestroy()
               }
           }
-          
+
           // After the phone restarts or the app is updated, start the always-on reader again.
           class BootReceiver : BroadcastReceiver() {
               override fun onReceive(context: Context, intent: Intent) {
@@ -971,7 +971,7 @@ jobs:
           }
           dependencyResolutionManagement {
               repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-              repositories { google(); mavenCentral() }
+                            repositories { google(); mavenCentral() }
           }
           rootProject.name = "NFPaySMS"
           include ':app'
@@ -987,8 +987,16 @@ jobs:
           # logo is FITTED inside the circle (never cropped) so the NF PAY text stays fully visible
           BG='#0d1030'
           if [ -f icon.png ]; then
-            P=$(convert icon.png -format '%[pixel:p{0,0}]' info: 2>/dev/null || true)
-            case "$P" in srgb\(*) BG="$P";; esac
+            # background colour: opaque logo -> use its own corner colour; transparent logo -> white if the logo is dark, else dark navy
+            A0=$(convert icon.png -format '%[fx:p{3,3}.a]' info: 2>/dev/null || echo 0)
+            if awk -v a="$A0" 'BEGIN{exit !(a>0.5)}'; then
+              BG=$(convert icon.png -format 'rgb(%[fx:int(255*p{3,3}.r)],%[fx:int(255*p{3,3}.g)],%[fx:int(255*p{3,3}.b)])' info: 2>/dev/null || echo '#0d1030')
+            else
+              COV=$(convert icon.png -alpha extract -format '%[fx:mean]' info: 2>/dev/null || echo 1)
+              LUM=$(convert icon.png -background black -alpha remove -colorspace Gray -format '%[fx:mean]' info: 2>/dev/null || echo 0)
+              if awk -v l="$LUM" -v c="$COV" 'BEGIN{exit !(l/(c+0.0001)<0.4)}'; then BG='#ffffff'; else BG='#0d1030'; fi
+            fi
+            echo "ICON BG: $BG"
             mkdir -p android/app/src/main/assets
             convert icon.png -background none -resize 320x320 android/app/src/main/assets/logo.png
           fi
@@ -1014,7 +1022,11 @@ jobs:
             for pair in "mdpi 108" "hdpi 162" "xhdpi 216" "xxhdpi 324" "xxxhdpi 432"; do
               set -- $pair; full=$2; d=$((full*66/100)); c=$((d/2))
               inner=$((d*70/100))
-              convert icon.png -background none -resize ${inner}x${inner} -background "$BG" -gravity center -extent ${d}x${d} -flatten \( -size ${d}x${d} xc:black -fill white -draw "circle $c,$c $c,0" -alpha off \) -compose copy_opacity -composite -background none -gravity center -extent ${full}x${full} $R/mipmap-$1/ic_launcher_fg.png
+              # 3 small steps (a single long command turned the logo into a solid black circle)
+              convert icon.png -background none -resize ${inner}x${inner} -background "$BG" -gravity center -extent ${d}x${d} -flatten PNG32:/tmp/ic_sq.png
+              convert -size ${d}x${d} xc:black -fill white -draw "circle $c,$c $c,0" -alpha off /tmp/ic_mask.png
+              convert /tmp/ic_sq.png /tmp/ic_mask.png -alpha off -compose CopyOpacity -composite PNG32:/tmp/ic_circ.png
+              convert /tmp/ic_circ.png -background none -gravity center -extent ${full}x${full} PNG32:$R/mipmap-$1/ic_launcher_fg.png
             done
             for n in ic_launcher ic_launcher_round; do
               printf '<?xml version="1.0" encoding="utf-8"?><adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android"><background android:drawable="@color/ic_bg"/><foreground android:drawable="@mipmap/ic_launcher_fg"/></adaptive-icon>' > $R/mipmap-anydpi-v26/$n.xml
@@ -1037,3 +1049,4 @@ jobs:
           LINK="https://github.com/${{ github.repository }}/releases/download/latest/nf-pay.apk"
           echo "APK DOWNLOAD LINK: $LINK"
           { echo "## ✅ APK তৈরি ও পাবলিশ হয়ে গেছে"; echo ""; echo "**ডাউনলোড লিংক (এটা কখনো বদলাবে না, একবারই Admin → Settings → apk_url এ বসান):**"; echo ""; echo "$LINK"; } >> "$GITHUB_STEP_SUMMARY"
+
