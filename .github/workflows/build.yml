@@ -838,7 +838,7 @@ jobs:
           class ScanJob : JobService() {
               override fun onStartJob(params: JobParameters?): Boolean {
                   val app = applicationContext
-                            Thread {
+                                    Thread {
                       try {
                           Core.scanInbox(app)
                           Core.syncAll(app)
@@ -1037,4 +1037,3 @@ jobs:
           LINK="https://github.com/${{ github.repository }}/releases/download/latest/nf-pay.apk"
           echo "APK DOWNLOAD LINK: $LINK"
           { echo "## ✅ APK তৈরি ও পাবলিশ হয়ে গেছে"; echo ""; echo "**ডাউনলোড লিংক (এটা কখনো বদলাবে না, একবারই Admin → Settings → apk_url এ বসান):**"; echo ""; echo "$LINK"; } >> "$GITHUB_STEP_SUMMARY"
-
